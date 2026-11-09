@@ -1,0 +1,66 @@
+# runtime state
+data/
+models/
+runtime/
+cache/
+logs/
+diagnostics/
+vendor/
+output/
+outputs/
+dist/
+build/
+# personal creative material and machine-specific notes
+songs/
+/安装记录.md
+/中文工作台预览.png
+.orchestrate/
+.worktrees/
+.orchestrate/knowledge/
+.orchestrate/session.json
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# os / editors
+.DS_Store
+.orchestrate-fix/
+# credentials and local configuration
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+id_rsa
+id_ed25519
+# databases, checkpoints, generated media and process state
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+*.pid
+*.safetensors
+*.ckpt
+*.pth
+*.pt
+*.gguf
+*.onnx
+*.bin
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.mp4
+*.ogg
+*.webm

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YuE2 音乐工作室</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23e3a33a%27/%3E%3Cpath d=%27M9 22V10l6 8 6-8v12%27 fill=%27none%27 stroke=%27%231b1305%27 stroke-width=%273%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script>
+    // Apply a remembered explicit theme before first paint (system = no stamp).
+    try { var t = JSON.parse(localStorage.getItem("yue2.theme")); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.7.0/abcjs-basic-min.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="#/create"><span class="brand-mark" aria-hidden="true"></span>YuE2 音乐工作室</a>
+      <nav class="main" aria-label="主导航">
+        <details class="menu" id="nav-generate">
+          <summary>生成<span class="caret" aria-hidden="true">▾</span></summary>
+          <div class="menu-list">
+            <a href="#/create">创作歌曲</a>
+            <a href="#/cover">参考音频改编</a>
+            <a href="#/hum">哼唱成歌</a>
+          </div>
+        </details>
+        <a href="#/projects">项目</a>
+        <a href="#/library">音乐库</a>
+        <a href="#/voices">我的音色</a>
+        <a href="#/listen">试听对比</a>
+        <a href="#/settings">设置</a>
+        <a href="#/queue" class="nav-queue">任务队列<span id="queue-count" class="badge-count" hidden></span></a>
+      </nav>
+      <span id="engine-pill" class="pill" data-state="cold" title="生成引擎状态"><span class="dot"></span><span class="txt">正在连接…</span></span>
+    </div>
+  </header>
+  <main id="view" aria-live="polite"></main>
+  <div id="toasts" role="status"></div>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
