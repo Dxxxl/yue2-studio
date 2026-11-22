@@ -65,7 +65,7 @@ def create_app(engine=None, *, home: str | os.PathLike | None = None, fake: bool
             else:
                 store.close()
 
-    app = FastAPI(title="YuE2 Studio", version=__version__, lifespan=lifespan, docs_url="/api/docs",
+    app = FastAPI(title="音灵儿工作台", version=__version__, lifespan=lifespan, docs_url="/api/docs",
                   openapi_url="/api/openapi.json", redoc_url=None)
     app.state.paths = paths
     app.state.store = store
@@ -116,7 +116,7 @@ def main(argv: list[str] | None = None) -> int:
                     reload=True, log_level=args.log_level)
         return 0
     app = create_app(fake=args.fake, fake_delay=args.fake_delay)
-    log.info("YuE2 Studio %s (%s engine) on %s", __version__, "fake" if args.fake else "mlx", url)
+    log.info("音灵儿工作台 %s (%s engine) on %s", __version__, "fake" if args.fake else "mlx", url)
     uvicorn.run(app, host=args.host, port=args.port, log_level=args.log_level)
     return 0
 

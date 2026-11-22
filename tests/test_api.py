@@ -1507,7 +1507,7 @@ async def test_album_zip_mp3_503_without_ffmpeg(client, api, monkeypatch):
 
 async def test_spa_fallback_and_static(client, static_dir):
     r = await client.get("/")
-    assert r.status_code == 200 and "text/html" in r.headers["content-type"] and "YuE2 Studio" in r.text
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"] and "音灵儿工作台" in r.text
     for path in ("/song/abc", "/library", "/a/b/c", "/v1.2/route"):
         r = await client.get(path)
         assert r.status_code == 200 and "text/html" in r.headers["content-type"], path

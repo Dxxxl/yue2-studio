@@ -133,7 +133,7 @@ function persist() {
 
 function announce(t) {
   if (!("mediaSession" in navigator)) return;
-  try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.sub || "", album: "YuE2 Studio" }); } catch { /* not supported */ }
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.sub || "", album: "音灵儿工作台" }); } catch { /* not supported */ }
 }
 
 audio.addEventListener("play", () => { restoring = false; paint(); });

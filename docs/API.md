@@ -1,4 +1,4 @@
-# YuE2 Studio — HTTP + SSE API contract
+# 音灵儿工作台 — HTTP + SSE API contract
 
 Binding contract between `yue2_studio/api.py` (backend) and `yue2_studio/static/` (frontend).
 Both sides implement this document independently; any change here must be made here first.

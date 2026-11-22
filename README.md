@@ -1,4 +1,4 @@
-# YuE2 Studio
+# 音灵儿工作台
 
 A local web studio for generating full songs with [YuE2-3B](https://huggingface.co/m-a-p/YuE2-3B)
 on Apple Silicon. It wraps [mlx-Yue](https://github.com/vanch007/mlx-Yue) (the native MLX port of
@@ -17,7 +17,7 @@ It uses a separate Python runtime and shares the serial job queue. See [setup an
 previous version, mark passages on waveforms, loop them, and compare two renditions with independently
 selected passages and RMS-matched playback volume. See [使用说明](docs/creative-notebook.md).
 
-![YuE2 Studio: the Create page with three variations generating](docs/images/create.png)
+![音灵儿工作台: the Create page with three variations generating](docs/images/create.png)
 
 | | |
 |---|---|
@@ -465,7 +465,7 @@ timings), `docs/PLAN.md` (design), `docs/API.md` (contract).
 
 ## Licences and attribution
 
-- **YuE2 Studio itself** (this repository's code) is released under the [MIT License](LICENSE).
+- **音灵儿工作台 itself** (this repository's code) is released under the [MIT License](LICENSE).
   The model weights and other components below are separate works with their own licences.
 - The **YuE2-3B model weights** ([m-a-p/YuE2-3B](https://huggingface.co/m-a-p/YuE2-3B), and the
   MLX conversion [vanch007/mlx-Yue2-3B](https://huggingface.co/vanch007/mlx-Yue2-3B)) are released

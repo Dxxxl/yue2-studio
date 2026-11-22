@@ -1,4 +1,4 @@
-# YuE2 Studio — local music-generation app for Apple Silicon (M5 Max)
+# 音灵儿工作台 — local music-generation app for Apple Silicon (M5 Max)
 
 ## Context
 

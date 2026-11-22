@@ -1,6 +1,6 @@
-# YuE2 Studio documentation
+# 音灵儿工作台 documentation
 
-YuE2 Studio is a local web app for making full songs with [YuE2-3B](https://huggingface.co/m-a-p/YuE2-3B)
+音灵儿工作台 is a local web app for making full songs with [YuE2-3B](https://huggingface.co/m-a-p/YuE2-3B)
 on an Apple Silicon Mac. You describe a style, write lyrics, and the studio plans a score, generates the song
 and plays it back in your browser. Everything runs on your machine.
 

@@ -42,10 +42,10 @@ router = APIRouter(prefix="/api")
 
 SSE_KEEPALIVE_SECONDS = 15
 PLACEHOLDER_HTML = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>YuE2 Studio</title>
+<html lang="en"><head><meta charset="utf-8"><title>音灵儿工作台</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="font-family: system-ui, sans-serif; margin: 2rem; color: #333">
-<h1>YuE2 Studio</h1>
+<h1>音灵儿工作台</h1>
 <p>The web UI has not been built yet (<code>yue2_studio/static/index.html</code> is missing).</p>
 <p>The API is available: <a href="/api/status">/api/status</a>.</p>
 </body></html>

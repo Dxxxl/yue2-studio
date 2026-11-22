@@ -82,7 +82,7 @@ export async function projectView({ el, param, app }) {
     const trackIds = new Set(project.tracks.map((t) => t.id));
     if ([...closedTakes].some((id) => !trackIds.has(id))) { for (const id of closedTakes) if (!trackIds.has(id)) closedTakes.delete(id); saveClosed(); }
     nameEl.set(project.name); descEl.set(project.description);
-    document.title = `${project.name} · YuE2 Studio`;
+    document.title = `${project.name} · 音灵儿工作台`;
     const n = project.tracks.length, m = project.tracks.filter((t) => t.chosen_job_id).length;
     counts.textContent = `${n} track${n === 1 ? "" : "s"} · ${m} chosen`;
     zipFlac.href = albumUrl(project.id, "flac"); zipMp3.href = albumUrl(project.id, "mp3");
@@ -232,5 +232,5 @@ export async function projectView({ el, param, app }) {
     load({ quiet: true });
   };
   app.listeners.add(onStatus);
-  return { unmount() { unmounted = true; app.listeners.delete(onStatus); offPlayer(); document.title = "YuE2 Studio"; } };
+  return { unmount() { unmounted = true; app.listeners.delete(onStatus); offPlayer(); document.title = "音灵儿工作台"; } };
 }

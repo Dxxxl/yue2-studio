@@ -39,7 +39,7 @@ CLI_TIMEOUT = 180
 CLI_STRIPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 API_TIMEOUT = 120
 TOOL_NAME = "set_song_fields"
-TOOL_DESCRIPTION = ("Fill the YuE2 Studio song form. Only include the fields that should change; leave "
+TOOL_DESCRIPTION = ("Fill the 音灵儿工作台 song form. Only include the fields that should change; leave "
                     "the others out.")
 
 PAGES = ("create", "cover", "hum")

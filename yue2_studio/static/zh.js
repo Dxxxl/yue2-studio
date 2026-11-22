@@ -1,11 +1,11 @@
-// Simplified-Chinese presentation layer for the YuE2 Studio web UI.
+// Simplified-Chinese presentation layer for the 音灵儿工作台 web UI.
 // It translates display text and accessibility labels only. API values, form values,
 // model names, job parameters, lyrics and scores remain unchanged.
 
 const EXACT = new Map([
   ["voice_convert", "音色转换"],
   ["prepare", "准备音频"], ["separate", "分离人声"], ["convert", "转换音色"], ["mix", "合成歌曲"],
-  ["YuE2 Studio", "YuE2 音乐工作室"],
+  ["音灵儿工作台", "音灵儿工作台"],
   ["Generate", "生成"], ["Create", "创作歌曲"], ["Cover", "参考音频改编"], ["Hum", "哼唱成歌"],
   ["Projects", "项目"], ["Library", "音乐库"], ["Settings", "设置"], ["Queue", "任务队列"],
   ["Loading…", "加载中…"], ["connecting…", "正在连接…"], ["offline", "离线"],
