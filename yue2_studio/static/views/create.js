@@ -51,7 +51,7 @@ export async function createView({ el, query, app }) {
   loras.addEventListener("input", updateInstHint); updateInstHint();
   const onStatus = (s) => { if (s && s.loras) { adapters = s.loras.adapters; loras.update(adapters); updateInstHint(); } };
   app.listeners.add(onStatus);
-  // Claude assist: fills title/style/lyrics/mode/CFG; applyFields returns the previous values so the box can undo.
+  // AI creative assistant: fills title/style/lyrics/mode/CFG; applyFields returns the previous values so the box can undo.
   async function applyFields(fields) {
     await notebook.checkpoint("助手修改前");
     const prev = {};
@@ -116,7 +116,7 @@ export async function createView({ el, query, app }) {
   const live = new Map(); // id -> liveCard
   fill(el, h("div", { class: "view-head" }, h("h1", {}, "Create"), h("span", { class: "sub" }, "Describe the style, write lyrics with section tags, pick a preset — results play right here.")),
     banner ? banner.el : null,
-    h("div", { class: "cols results-layout" }, form, h("div", { class: "stack results-col" }, resultsHead, results, resultsEmpty)));
+    h("div", { class: "cols results-layout" }, form, h("div", { class: "stack results-col" }, assist.outputEl, resultsHead, results, resultsEmpty)));
 
   const recent = () => store.get("recent", []);
   const setRecent = (ids) => store.set("recent", ids.slice(0, RECENT_MAX));
@@ -187,5 +187,5 @@ export async function createView({ el, query, app }) {
     } catch (err) { toastError(err); }
     submit.disabled = false; // queue another take right away
   }
-  return { unmount() { notebook.close(); clearInterval(tick); app.listeners.delete(onStatus); app.listeners.delete(assist.onStatus); live.forEach((c) => c.close()); } };
+  return { unmount() { notebook.close(); clearInterval(tick); app.listeners.delete(onStatus); app.listeners.delete(assist.onStatus); assist.dispose(); live.forEach((c) => c.close()); } };
 }

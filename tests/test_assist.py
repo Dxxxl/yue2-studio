@@ -1,4 +1,4 @@
-"""``yue2_studio.assist`` without a network or a ``claude`` binary: ``subprocess.run`` / ``_post_json``
+"""``yue2_studio.assist`` without a network or a ``codex`` binary: ``subprocess.run`` / ``_post_json``
 are replaced, ``shutil.which`` is pinned so the resolve() matrix does not depend on the host."""
 
 import io
@@ -16,6 +16,12 @@ from yue2_studio import assist
 
 SYSTEM = "system text"
 REPO = Path(__file__).resolve().parents[1]
+REAL_LOGIN_CHECK = assist.cli_login_error
+
+
+@pytest.fixture(autouse=True)
+def logged_in(monkeypatch):
+    monkeypatch.setattr(assist, "cli_login_error", lambda exe: None)
 
 
 @pytest.fixture
@@ -25,7 +31,7 @@ def no_env_key(monkeypatch):
 
 @pytest.fixture
 def cli(monkeypatch):
-    monkeypatch.setattr(assist, "cli_path", lambda: "/stub/claude")
+    monkeypatch.setattr(assist, "cli_path", lambda: "/stub/codex")
 
 
 @pytest.fixture
@@ -108,7 +114,7 @@ def test_clean_rejects_unusable_output(raw):
     ("off", True, "sk", None, None, [assist.OFF]),
 ])
 def test_resolve_matrix(monkeypatch, no_env_key, mode, has_cli, key, provider, model, reasons):
-    monkeypatch.setattr(assist, "cli_path", lambda: "/stub/claude" if has_cli else None)
+    monkeypatch.setattr(assist, "cli_path", lambda: "/stub/codex" if has_cli else None)
     settings = {"assist_provider": mode, "assist_model": "", "anthropic_api_key": key}
     resolved = assist.resolve(settings)
     assert (resolved.provider, resolved.model, resolved.reasons) == (provider, model, reasons)
@@ -124,8 +130,10 @@ def test_resolve_model_override_and_env_key(monkeypatch, no_cli):
     assert (resolved.provider, resolved.model) == ("api", "claude-opus-5")
     assert assist.api_key({"anthropic_api_key": ""}) == "sk-env"
     assert assist.api_key({"anthropic_api_key": "sk-settings"}) == "sk-settings"  # Settings wins over env
-    monkeypatch.setattr(assist, "cli_path", lambda: "/stub/claude")
-    assert assist.resolve({"assist_provider": "cli", "assist_model": "haiku"}).model == "haiku"
+    monkeypatch.setattr(assist, "cli_path", lambda: "/stub/codex")
+    assert assist.resolve({"assist_provider": "cli", "assist_model": "haiku"}).model is None
+    assert assist.resolve({"assist_provider": "cli",
+                           "assist_model": "my-codex-model"}).model == "my-codex-model"
 
 
 def test_defaults_when_settings_lack_assist_keys(no_cli, no_env_key):
@@ -133,15 +141,49 @@ def test_defaults_when_settings_lack_assist_keys(no_cli, no_env_key):
     assert assist.api_key({}) is None
 
 
+def test_login_status_checked_without_keys_and_cached(monkeypatch, cli):
+    calls = []
+    assist._login_cache.clear()
+    monkeypatch.setenv("OPENAI_API_KEY", "secret-key")
+    fake_run(monkeypatch, stderr="Logged in using ChatGPT", calls=calls)
+    assert REAL_LOGIN_CHECK("/stub/codex") is None
+    assert REAL_LOGIN_CHECK("/stub/codex") is None
+    assert len(calls) == 1 and calls[0][0] == ["/stub/codex", "login", "status"]
+    assert "OPENAI_API_KEY" not in calls[0][1]["env"]
+    assist._login_cache.clear()
+    fake_run(monkeypatch, stderr="Not logged in", returncode=1)
+    assert REAL_LOGIN_CHECK("/stub/codex") == assist.NO_LOGIN
+    assist._login_cache.clear()
+    fake_run(monkeypatch, raise_=subprocess.TimeoutExpired(["codex"], 8))
+    assert "Could not check" in REAL_LOGIN_CHECK("/stub/codex")
+    assist._login_cache.clear()
+
+
+def test_logged_out_cli_auto_fallback_but_explicit_cli_stays_unavailable(monkeypatch, cli, no_env_key):
+    monkeypatch.setattr(assist, "cli_login_error", lambda exe: assist.NO_LOGIN)
+    assert assist.resolve({"assist_provider": "cli", "anthropic_api_key": "key"}).reasons == [assist.NO_LOGIN]
+    assert assist.resolve({"assist_provider": "auto", "anthropic_api_key": "key"}).provider == "api"
+    assert assist.resolve({"assist_provider": "auto"}).reasons == [assist.NO_LOGIN, assist.NO_KEY]
+
+
+def test_cli_discovery_in_gui_without_path(monkeypatch):
+    monkeypatch.setattr(assist.shutil, "which", lambda name: None)
+    bundled = "/Applications/Codex.app/Contents/Resources/codex"
+    monkeypatch.setattr(Path, "is_file", lambda path: str(path) == bundled)
+    monkeypatch.setattr(assist.os, "access", lambda path, mode: str(path) == bundled)
+    assert assist.cli_path() == bundled
+    monkeypatch.setattr(assist.os, "access", lambda *args: False)
+    assert assist.cli_path() is None
+
+
 # -- run_cli -------------------------------------------------------------------------------------
 
 
 def cli_payload(**overrides):
-    payload = {"type": "result", "subtype": "success", "is_error": False, "result": "done",
-               "structured_output": {"title": "Ok", "style": "pop", "cot": "full", "notes": "n"},
-               "modelUsage": {"claude-haiku-4-5-20251001": {"inputTokens": 1}}}
-    payload.update(overrides)
-    return payload
+    output = overrides.get("structured_output", {"title": "Ok", "style": "pop", "cot": "full", "notes": "n"})
+    if not isinstance(output, dict):
+        return output
+    return {**dict.fromkeys(assist.SCHEMA["properties"]), **output, "apply_fields": list(output)}
 
 
 def fake_run(monkeypatch, *, stdout="", stderr="", returncode=0, raise_=None, calls=None):
@@ -150,74 +192,81 @@ def fake_run(monkeypatch, *, stdout="", stderr="", returncode=0, raise_=None, ca
             calls.append((argv, kwargs))
         if raise_ is not None:
             raise raise_
+        if "--output-last-message" in argv:
+            Path(argv[argv.index("--output-last-message") + 1]).write_text(stdout)
         return subprocess.CompletedProcess(argv, returncode, stdout, stderr)
 
     monkeypatch.setattr(subprocess, "run", run)
 
 
 def test_run_cli_success_argv_and_stdin(monkeypatch, cli):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-exported")
-    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "tok")
+    for key in assist.CLI_STRIPPED_ENV:
+        monkeypatch.setenv(key, "secret-key")
     calls = []
     fake_run(monkeypatch, stdout=json.dumps(cli_payload()), calls=calls)
-    fields, model = assist.run_cli(SYSTEM, "Page: create\n\nRequest: x", model="haiku", timeout=7)
+    fields, model = assist.run_cli(SYSTEM, "Page: create\n\nRequest: x", model="my-codex-model", timeout=7)
     assert fields == {"title": "Ok", "style": "pop", "cot": "full", "notes": "n"}
-    assert model == "claude-haiku-4-5-20251001"
+    assert model == "my-codex-model"
     (argv, kwargs), = calls
-    assert argv[0] == "/stub/claude" and "-p" in argv and "--bare" not in argv
-    assert argv[argv.index("--tools") + 1] == ""  # no tools at all
-    assert "--no-session-persistence" in argv
-    assert "--strict-mcp-config" in argv and "--mcp-config" not in argv  # zero MCP servers
-    assert "--disable-slash-commands" in argv  # no skills/hooks for a form fill
-    assert "ANTHROPIC_API_KEY" not in kwargs["env"] and "ANTHROPIC_AUTH_TOKEN" not in kwargs["env"]
-    assert kwargs["env"].get("PATH") == os.environ.get("PATH")  # the rest of the environment is intact
-    assert argv[argv.index("--output-format") + 1] == "json"
-    assert json.loads(argv[argv.index("--json-schema") + 1]) == assist.SCHEMA
-    assert argv[argv.index("--system-prompt") + 1] == SYSTEM
-    assert argv[argv.index("--model") + 1] == "haiku"
-    assert kwargs["input"] == "Page: create\n\nRequest: x" and kwargs["text"] is True
+    assert argv[:4] == ["/stub/codex", "-a", "never", "exec"]
+    assert "--ignore-user-config" in argv and "--ephemeral" in argv
+    assert "features.shell_tool=false" in argv and "features.hooks=false" in argv
+    assert argv[argv.index("--sandbox") + 1] == "read-only"
+    assert argv[argv.index("--model") + 1] == model
+    assert argv[-1] == "-" and SYSTEM not in argv
+    assert all(key not in kwargs["env"] for key in assist.CLI_STRIPPED_ENV)
+    assert kwargs["env"].get("PATH") == os.environ.get("PATH")
+    assert kwargs["input"].startswith(SYSTEM) and kwargs["input"].endswith("Page: create\n\nRequest: x")
     assert kwargs["timeout"] == 7 and kwargs["capture_output"] is True
-    # never the repo or cwd: a throwaway dir keeps CLAUDE.md auto-discovery out of the request
     assert Path(kwargs["cwd"]).is_absolute() and not Path(kwargs["cwd"]).is_relative_to(REPO)
+    assert not Path(kwargs["cwd"]).exists()  # prompts and replies removed even after success
 
 
 def test_run_cli_without_model_flag(monkeypatch, cli):
     calls = []
-    fake_run(monkeypatch, stdout=json.dumps(cli_payload(modelUsage={})), calls=calls)
-    fields, model = assist.run_cli(SYSTEM, "x")
+    fake_run(monkeypatch, stdout=json.dumps(cli_payload()), calls=calls)
+    _, model = assist.run_cli(SYSTEM, "x")
     assert "--model" not in calls[0][0] and model is None
 
 
 def test_run_cli_not_logged_in(monkeypatch, cli):
-    payload = cli_payload(is_error=True, result="Not logged in · Please run /login", structured_output=None)
-    fake_run(monkeypatch, stdout=json.dumps(payload), returncode=1)
+    fake_run(monkeypatch, stderr="Not logged in; run codex login", returncode=1)
     with pytest.raises(assist.AssistError, match="Not logged in"):
         assist.run_cli(SYSTEM, "x")
-    fake_run(monkeypatch, stdout=json.dumps(cli_payload(is_error=True, result="e" * 5000)), returncode=1)
+    fake_run(monkeypatch, stderr="e" * 5000, returncode=1)
     with pytest.raises(assist.AssistError) as info:
         assist.run_cli(SYSTEM, "x")
-    assert len(str(info.value)) < 500  # a huge CLI error is cut to a tail, not forwarded whole
+    assert len(str(info.value)) < 500
 
 
-def test_run_cli_missing_structured_output(monkeypatch, cli):
-    fake_run(monkeypatch, stdout=json.dumps(cli_payload(structured_output=None)))
-    with pytest.raises(assist.AssistError, match="no structured output"):
+@pytest.mark.parametrize("output", [None, [], {}, {"title": "x"}, {"apply_fields": ["unknown"]}])
+def test_run_cli_missing_structured_output(monkeypatch, cli, output):
+    fake_run(monkeypatch, stdout=json.dumps(output))
+    with pytest.raises(assist.AssistError):
         assist.run_cli(SYSTEM, "x")
-    fake_run(monkeypatch, stdout=json.dumps(cli_payload(structured_output="{\"title\": \"S\"}")))
-    assert assist.run_cli(SYSTEM, "x")[0] == {"title": "S"}  # a JSON string is tolerated
+
+
+def test_run_cli_preserves_untouched_fields_and_explicit_cfg_reset(monkeypatch, cli):
+    output = cli_payload(structured_output={"title": "new"})
+    output["cfg_scale"] = None
+    fake_run(monkeypatch, stdout=json.dumps(output))
+    assert assist.clean(assist.run_cli(SYSTEM, "x")[0], "create") == {"title": "new"}
+    output["apply_fields"].append("cfg_scale")
+    fake_run(monkeypatch, stdout=json.dumps(output))
+    assert assist.clean(assist.run_cli(SYSTEM, "x")[0], "create") == {"title": "new", "cfg_scale": None}
 
 
 def test_run_cli_non_json_output(monkeypatch, cli):
-    fake_run(monkeypatch, stdout="garbage", stderr="boom: something broke", returncode=2)
+    fake_run(monkeypatch, stderr="boom: something broke", returncode=2)
     with pytest.raises(assist.AssistError, match="something broke"):
         assist.run_cli(SYSTEM, "x")
-    fake_run(monkeypatch, stdout="[1, 2]", returncode=0)
-    with pytest.raises(assist.AssistError, match="claude CLI failed"):
+    fake_run(monkeypatch, stdout="garbage")
+    with pytest.raises(assist.AssistError, match="no structured output"):
         assist.run_cli(SYSTEM, "x")
 
 
 def test_run_cli_timeout_and_missing_binary(monkeypatch, cli):
-    fake_run(monkeypatch, raise_=subprocess.TimeoutExpired(["claude"], 5))
+    fake_run(monkeypatch, raise_=subprocess.TimeoutExpired(["codex"], 5))
     with pytest.raises(assist.AssistError, match="timed out after 5s"):
         assist.run_cli(SYSTEM, "x", timeout=5)
     fake_run(monkeypatch, raise_=OSError("exec format error"))
@@ -312,11 +361,11 @@ def test_assist_end_to_end_cli(monkeypatch, cli, no_env_key):
     result = assist.assist({"assist_provider": "auto"}, prompt="a song", page="cover",
                            context={"style": "old"})
     assert result.to_api() == {"fields": {"title": "T", "style": "s"}, "notes": "if X, do Y",
-                               "provider": "cli", "model": "claude-haiku-4-5-20251001",
+                               "provider": "cli", "model": None,
                                "seconds": result.seconds}
     assert isinstance(result.seconds, float) and result.seconds >= 0
-    assert calls[0][1]["input"] == assist.build_user_message("a song", "cover", {"style": "old"})
-    assert calls[0][0][calls[0][0].index("--system-prompt") + 1] == assist.SYSTEM_PROMPT
+    assert calls[0][1]["input"].endswith(assist.build_user_message("a song", "cover", {"style": "old"}))
+    assert calls[0][1]["input"].startswith(assist.SYSTEM_PROMPT)
 
 
 def test_assist_end_to_end_api_and_notes_absent(monkeypatch, no_cli, no_env_key):
@@ -341,44 +390,43 @@ def test_test_sends_a_tiny_create_request(monkeypatch, cli):
     fake_run(monkeypatch, stdout=json.dumps(cli_payload(structured_output={"title": "ok"})), calls=calls)
     result = assist.test({"assist_provider": "cli"})
     assert result.fields == {"title": "ok"} and result.provider == "cli"
-    assert calls[0][1]["input"].startswith("Page: create\n\nRequest: ")
+    assert "Page: create\n\nRequest: Connection test:" in calls[0][1]["input"]
 
 
 # -- logging -------------------------------------------------------------------------------------
 
 
 def test_logs_asking_and_answered_via_cli(monkeypatch, cli, no_env_key, caplog):
-    fake_run(monkeypatch, stdout=json.dumps(cli_payload(total_cost_usd=0.0123,
-                                                        usage={"input_tokens": 1500, "output_tokens": 200})))
+    fake_run(monkeypatch, stdout=json.dumps(cli_payload()))
     with caplog.at_level(logging.DEBUG, logger="yue2_studio.assist"):
-        assist.assist({"assist_provider": "cli", "assist_model": "haiku"}, prompt="a very secret prompt text",
+        assist.assist({"assist_provider": "cli", "assist_model": "my-codex-model"},
+                      prompt="a very secret prompt text",
                       page="create", context={"style": "old", "title": "T"})
     lines = [r.getMessage() for r in caplog.records if r.name == "yue2_studio.assist"]
     info = [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
     assert info[0] == ("assist: request page=create prompt=25 chars context=style,title provider=cli "
-                       "model=haiku")
-    assert info[1].startswith("assist: asking claude via cli: claude -p --tools --strict-mcp-config")
-    assert "(timeout 180s" in info[1] and SYSTEM not in info[1] and "properties" not in info[1]
-    assert "assist: claude cli usage: cost=$0.0123 input_tokens=1500 output_tokens=200" in info
-    assert info[-1].startswith("assist: claude answered via cli in ")
-    assert "fields=[title, style, cot] notes=yes model=claude-haiku-4-5-20251001" in info[-1]
+                       "model=my-codex-model")
+    assert info[1].startswith("assist: asking codex via cli (model=my-codex-model")
+    assert "timeout 600s" in info[1] and SYSTEM not in info[1] and "properties" not in info[1]
+    assert info[-1].startswith("assist: assistant answered via cli in ")
+    assert "fields=[title, style, cot] notes=yes model=my-codex-model" in info[-1]
     assert not any("secret prompt" in line for line in info)  # prompt text only at DEBUG
     assert any(line == "assist: prompt starts: 'a very secret prompt text'" for line in lines)
-    assert any(line.startswith("assist: claude cli exit 0 after") for line in lines)
+    assert any(line.startswith("assist: codex cli exit 0 after") for line in lines)
 
 
 def test_logs_failures_at_warning(monkeypatch, cli, no_env_key, caplog):
-    fake_run(monkeypatch, raise_=subprocess.TimeoutExpired(["claude"], 180))
+    fake_run(monkeypatch, raise_=subprocess.TimeoutExpired(["codex"], 600))
     with caplog.at_level(logging.INFO, logger="yue2_studio.assist"), pytest.raises(assist.AssistError):
         assist.assist({"assist_provider": "cli"}, prompt="x")
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-    assert warnings[0] == "assist: claude cli timed out after 180s"
+    assert warnings[0] == "assist: codex cli timed out after 600s"
     assert warnings[1].startswith("assist: failed via cli after ")
     caplog.clear()
     fake_run(monkeypatch, stdout="", stderr="boom", returncode=1)
     with caplog.at_level(logging.INFO, logger="yue2_studio.assist"), pytest.raises(assist.AssistError):
         assist.assist({"assist_provider": "cli"}, prompt="x")
-    assert any(m.startswith("assist: claude cli failed (exit 1 after") and m.endswith(": boom")
+    assert any(m.startswith("assist: codex cli failed (exit 1 after") and m.endswith(": boom")
                for m in [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING])
 
 
@@ -398,7 +446,53 @@ def test_logs_never_contain_the_api_key(monkeypatch, no_cli, caplog):
     assert any(m.startswith(asking) for m in info)
     assert any(m.startswith("assist: anthropic api usage after") and m.endswith("output_tokens=5")
                for m in info)
-    assert any(m.startswith("assist: claude answered via api in") for m in info)
+    assert any(m.startswith("assist: assistant answered via api in") for m in info)
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert any(m.startswith("assist: anthropic api returned HTTP 401 after") and m.endswith("key rejected")
                for m in warnings)
+
+
+def test_cli_model_override_respects_saved_model_and_api_fallback(cli, monkeypatch):
+    settings = {"assist_model": "saved", "anthropic_api_key": "test"}
+    assert assist.resolve(settings, cli_model="").model == "saved"
+    assert assist.resolve(settings, cli_model="override").model == "override"
+    monkeypatch.setattr(assist, "cli_login_error", lambda exe: assist.NO_LOGIN)
+    assert assist.resolve(settings, cli_model="override").model == "saved"
+
+
+def test_public_cli_stream_filters_reasoning_and_forwards_messages(tmp_path):
+    import sys
+    script = """import json,sys
+sys.stdin.read()
+for event in [
+ {"type":"turn.started"},
+ {"type":"item.completed","item":{"type":"reasoning","text":"private reasoning at capacity"}},
+ {"type":"item.completed","item":{"type":"agent_message","text":"public reply"}}]:
+ print(json.dumps(event),flush=True)
+print("warning: Falling back to HTTPS",file=sys.stderr,flush=True)
+"""
+    events = []
+    proc = assist._stream_cli([sys.executable, "-c", script, "-"], input="hello", timeout=5,
+                              cwd=tmp_path, env=os.environ.copy(), emit=events.append)
+    assert proc.returncode == 0
+    assert any(e.get("text") == "public reply" for e in events)
+    assert "private reasoning" not in json.dumps(events)
+    assert any("Falling back" in e.get("text", "") for e in events)
+
+
+@pytest.mark.parametrize("capacity", [True, False])
+def test_stream_stops_capacity_backoff_and_cancellation(tmp_path, capacity):
+    import sys
+    import threading
+    import time
+    cancelled = threading.Event()
+    if not capacity:
+        cancelled.set()
+    script = "import time; time.sleep(20)"
+    if capacity:
+        script = "import sys; print('Selected model is at capacity.', file=sys.stderr, flush=True); " + script
+    started = time.monotonic()
+    with pytest.raises(assist.AssistError, match="满载" if capacity else "已停止"):
+        assist._stream_cli([sys.executable, "-c", script, "-"], input="x" * 100000, timeout=10,
+                          cwd=tmp_path, env=os.environ.copy(), emit=lambda e: None, cancel=cancelled)
+    assert time.monotonic() - started < 3

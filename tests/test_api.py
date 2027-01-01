@@ -1565,3 +1565,27 @@ async def test_patch_job_renames_and_clears_the_title(app, client, api):
         r = await client.patch(f"/api/jobs/{job['id']}", json=bad)
         assert r.status_code == 400 and r.json()["error"]["code"] == "validation_error", bad
     assert (await client.patch("/api/jobs/nope", json={"title": "x"})).status_code == 404
+
+
+async def test_assist_stream_forwards_controls_and_terminal_result(client, monkeypatch):
+    def fake(settings, *, prompt, page, context, cli_model, effort, emit, cancel):
+        assert cli_model == "gpt-6.2-sol" and effort == "high"
+        emit({"type": "output", "text": "public output"})
+        return assist.AssistResult(fields={"title": "streamed"}, notes=None,
+                                   provider="cli", model="gpt-6.2-sol", seconds=1)
+    monkeypatch.setattr(assist, "assist", fake)
+    response = await client.post("/api/assist/stream", json={"prompt":"write", "model":"gpt-6.2-sol",
+                                                          "effort":"high"})
+    assert response.status_code == 200
+    assert "public output" in response.text and '"type": "done"' in response.text
+    assert "streamed" in response.text
+    response = await client.post("/api/assist/stream", json={"prompt":"write", "effort":"invalid"})
+    assert response.status_code == 400
+
+
+async def test_assist_stream_surfaces_failure(client, monkeypatch):
+    def fail(*args, **kwargs):
+        raise assist.AssistError("connection failed")
+    monkeypatch.setattr(assist, "assist", fail)
+    response = await client.post("/api/assist/stream", json={"prompt":"write"})
+    assert '"type": "failed"' in response.text and "connection failed" in response.text

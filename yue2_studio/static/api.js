@@ -67,7 +67,7 @@ export const api = {
   attachTakes: (trackId, jobIds, move = false) => request("POST", `/api/tracks/${trackId}/takes`, { job_ids: jobIds, move }),
   detachTake: (jobId) => request("DELETE", `/api/takes/${jobId}`),
   patchTake: (jobId, patch) => request("PATCH", `/api/takes/${jobId}`, patch),
-  // Claude assist (fills the Create/Cover/Hum forms from a prompt)
+  // AI creative assistant (fills the Create/Cover/Hum forms from a prompt)
   assist: (body) => request("POST", "/api/assist", body),
   testAssist: () => request("POST", "/api/assist/test"),
   text: async (path) => {
@@ -94,4 +94,28 @@ export function subscribe(jobId, { onProgress, onDone, onError }) {
   });
   es.onerror = () => { if (es.readyState === EventSource.CLOSED) onError && onError(); };
   return () => es.close();
+}
+
+// POST streaming uses fetch so the prompt never appears in a URL.
+export async function streamAssist(body, onEvent, signal) {
+  const response = await fetch("/api/assist/stream", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body), signal });
+  if (!response.ok) { const data = await response.json(); throw new Error(data.error?.message || "助手请求失败"); }
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let buffer = "", result;
+  while (true) {
+    const { value, done } = await reader.read();
+    buffer = (buffer + decoder.decode(value, { stream: !done })).replace(/\r\n/g, "\n");
+    let index;
+    while ((index = buffer.indexOf("\n\n")) !== -1) {
+      const frame = buffer.slice(0,index); buffer = buffer.slice(index+2);
+      const data = frame.split("\n").filter(line=>line.startsWith("data:")).map(line=>line.slice(5).trimStart()).join("\n");
+      if (!data) continue;
+      const event = JSON.parse(data); onEvent(event);
+      if (event.type === "failed") throw new Error(event.message);
+      if (event.type === "done") result = event.result;
+    }
+    if (done) break;
+  }
+  if (!result) throw new Error("连接已结束，但没有收到完整创作结果，请重试");
+  return result;
 }

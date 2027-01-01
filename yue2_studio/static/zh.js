@@ -3,6 +3,10 @@
 // model names, job parameters, lyrics and scores remain unchanged.
 
 const EXACT = new Map([
+  ["Codex CLI is not logged in; run codex login, then retry", "Codex CLI 尚未登录，请先运行 codex login，再重试"],
+  ["Could not check Codex CLI login; run codex login status", "无法检查 Codex 登录状态，请运行 codex login status"],
+  ["Leave blank to use the provider default", "留空使用服务的默认模型"],
+  ["Codex CLI found", "已找到 Codex CLI"], ["no Codex CLI", "未找到 Codex CLI"],
   ["voice_convert", "音色转换"],
   ["prepare", "准备音频"], ["separate", "分离人声"], ["convert", "转换音色"], ["mix", "合成歌曲"],
   ["音灵儿工作台", "音灵儿工作台"],
@@ -29,7 +33,7 @@ const EXACT = new Map([
   ["Songs you create here appear in this column — play them as soon as they finish, then tweak and submit another take.", "生成的歌曲会显示在这里。完成后可以立即试听，也可以调整参数后继续生成新版本。"],
   ["Describe the style, write lyrics with section tags, pick a preset — results play right here.", "描述曲风、填写带段落标签的歌词并选择质量预设，生成结果会显示在右侧。"],
   ["full = plan score + arrangement, melody = plan melody only, off = no score", "完整编曲＝规划旋律、和弦与编曲；仅规划旋律＝只规划主唱旋律；关闭＝不生成乐谱。"],
-  ["Ask Claude", "AI 创作助手"], ["Refine what's already in the form", "根据当前表单内容继续修改"],
+  ["AI creative assistant", "AI 创作助手"], ["Refine what's already in the form", "根据当前表单内容继续修改"],
   ["Thinking…", "正在构思…"], ["Undo", "撤销"], ["Redo", "重做"], ["No changes", "没有修改"],
   ["Describe the song — genre, mood, vocals, language, tempo, length…", "描述想要的歌曲：曲风、情绪、人声、语言、速度、时长等…"],
 
@@ -69,7 +73,7 @@ const EXACT = new Map([
   ["Low-memory mode", "低内存模式"], ["Require AC power before running jobs", "仅在接通电源时运行生成任务"],
   ["Fast numerics", "快速数值计算"], ["Storage", "存储"], ["Appearance", "外观"], ["Theme", "主题"],
   ["Follow system", "跟随系统"], ["Light", "浅色"], ["Dark", "深色"], ["never", "永不"],
-  ["Claude assist", "AI 创作助手"], ["Provider", "服务方式"], ["Model", "对话模型"], ["API key", "API 密钥"],
+  ["Provider", "服务方式"], ["Model", "对话模型"], ["API key", "API 密钥"],
   ["Save settings", "保存设置"], ["Test", "测试"], ["Testing…", "正在测试…"], ["Clear key", "清除密钥"],
   ["Engine status", "生成引擎状态"], ["Engine", "生成引擎"], ["Memory", "内存"], ["Low-memory", "低内存模式"],
   ["Current job", "当前任务"], ["Queued", "排队数量"], ["Version", "版本"], ["Models", "模型"],
@@ -83,8 +87,8 @@ const EXACT = new Map([
   ["Open the song page", "打开歌曲详情页"], ["Stop and hide the player", "停止并隐藏播放器"], ["Close player", "关闭播放器"],
   ["Player", "播放器"], ["Main", "主导航"], ["Engine state", "生成引擎状态"],
 
-  ["Install the Claude CLI or add an API key in", "请安装 Claude CLI，或在"],
-  ["claude CLI not found on PATH", "未在系统路径中找到 Claude CLI"],
+  ["Install the Codex CLI or add an API key in", "请安装 Codex CLI，或在"],
+  ["Codex CLI not found; install Codex CLI or the Codex desktop app", "未找到 Codex CLI，请安装 Codex CLI 或 Codex 桌面应用"],
   ["no API key: add one in Settings or set ANTHROPIC_API_KEY", "未配置 API 密钥：请在设置中填写，或设置 ANTHROPIC_API_KEY"],
   ["Settings", "设置"],
   ["BF16 AR, 32 ODE steps (reference quality)", "BF16 自回归模型，32 步 ODE 采样（参考级质量，速度较慢）"],
@@ -132,9 +136,9 @@ const EXACT = new Map([
 
   ["Auto — off for this Mac", "自动——这台 Mac 当前关闭"], ["Auto — on for this Mac", "自动——这台 Mac 当前开启"],
   ["Off", "关闭"], ["On", "开启"], ["found", "已找到"],
-  ["Auto — CLI if installed, else API key", "自动——优先使用已安装的 CLI，否则使用 API 密钥"],
-  ["Off — hide the Ask Claude box", "关闭——隐藏 AI 创作助手"],
-  ["Fills the Create / Cover / Hum forms from a prompt. The CLI uses your Claude login; the API key is stored in data/app.db.", "根据自然语言自动填写创作、参考音频改编和哼唱成歌表单。CLI 使用本机 Claude 登录；API 密钥会保存在 data/app.db。"],
+  ["Auto — logged-in Codex CLI, else Anthropic API", "自动——优先使用已登录的 Codex CLI，否则使用 Anthropic API"],
+  ["Off — hide the AI creative assistant box", "关闭——隐藏 AI 创作助手"],
+  ["Fills the Create / Cover / Hum forms from a prompt. The CLI uses your Codex login; the API key is stored in data/app.db.", "根据自然语言自动填写创作、参考音频改编和哼唱成歌表单。CLI 使用本机 Codex 登录，无需填写密钥；API 密钥会保存在 data/app.db。"],
   ["Loads the models one at a time so a song fits in ~5.5 GiB; costs a second or two per Quality song. Auto turns it on for Macs with 24 GB or less.", "依次加载模型，使生成任务约占 5.5 GiB 内存；高质量模式每首会多花约 1–2 秒。内存不超过 24 GB 的 Mac 会自动开启。"],
   ["Runs both CFG branches in one pass and uses native BF16 attention for synthesis (about 2.5× faster synthesis on M5). Songs differ very slightly from exact mode, so a seed only reproduces a song made in the same mode.", "一次完成两条 CFG 分支，并使用原生 BF16 注意力进行合成；在 M5 上合成约快 2.5 倍。结果与精确模式会有轻微差异，因此同一随机种子只会在相同模式下复现相同歌曲。"],
   ["Auto-delete unused uploads after N days (blank = never)", "自动删除超过 N 天且未使用的上传文件（留空＝永不删除）"],
@@ -150,7 +154,7 @@ const EXACT = new Map([
   ["— BF16 AR, 32 ODE steps (reference quality)", "— BF16 自回归模型，32 步 ODE 采样（参考级质量）"],
   ["— 8-bit AR, 8 ODE steps (faster than realtime)", "— 8 位自回归模型，8 步 ODE 采样（速度快于实时）"],
   ["— Pick precision (bf16/8bit/4bit) and 4-64 ODE steps", "— 自行选择精度（BF16/8 位/4 位）和 4–64 步 ODE 采样"],
-  ["claude CLI not found on PATH · no API key: add one in Settings or set ANTHROPIC_API_KEY", "未找到 Claude CLI，也未配置 API 密钥；请在设置中填写，或设置 ANTHROPIC_API_KEY"],
+  ["Codex CLI not found; install Codex CLI or the Codex desktop app · no API key: add one in Settings or set ANTHROPIC_API_KEY", "未找到 Codex CLI，也未配置 Anthropic API 密钥；请在设置中填写，或设置 ANTHROPIC_API_KEY"],
 ]);
 
 const PATTERNS = [

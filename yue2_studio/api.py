@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import threading
 import uuid
 from pathlib import Path
 from typing import Any
@@ -246,7 +247,7 @@ async def get_status(request: Request):
         "hum": _hum_status(request),
         "voice": voices.availability(state.paths),
         "loras": _loras(request),
-        "assist": assist.status(settings),
+        "assist": await asyncio.to_thread(assist.status, settings),
         "ffmpeg": audio.ffmpeg_path() is not None,
         "fake": bool(state.fake),
         "version": __version__,
@@ -289,7 +290,7 @@ async def put_settings(request: Request):
 
 
 # ---------------------------------------------------------------------------------------------
-# assist ("Ask Claude")
+# AI creative assistant (Codex CLI / optional Anthropic API)
 # ---------------------------------------------------------------------------------------------
 
 
@@ -302,6 +303,45 @@ async def post_assist(request: Request):
     result = await asyncio.to_thread(assist.assist, settings, prompt=body.prompt, page=body.page,
                                      context=body.context)
     return result.to_api()
+
+
+@router.post("/assist/stream")
+async def post_assist_stream(request: Request):
+    body = await _body(request, jobs.AssistStreamBody)
+    settings = _store(request).get_settings()
+    loop = asyncio.get_running_loop()
+    cancelled = threading.Event()
+    events = asyncio.Queue(maxsize=256)
+    def emit(event):
+        def enqueue():
+            if events.full():
+                events.get_nowait()
+            events.put_nowait(event)
+        loop.call_soon_threadsafe(enqueue)
+    async def run():
+        try:
+            result = await asyncio.to_thread(assist.assist, settings, prompt=body.prompt,
+                                            page=body.page, context=body.context,
+                                            cli_model=body.model, effort=body.effort,
+                                            emit=emit, cancel=cancelled)
+            emit({"type": "done", "result": result.to_api()})
+        except Exception as error:
+            emit({"type": "failed", "message": str(error)[:1000]})
+    async def stream():
+        task = asyncio.create_task(run())
+        try:
+            yield {"data": json.dumps({"type": "status", "text": "正在启动创作助手…"})}
+            while True:
+                event = await events.get()
+                yield {"data": json.dumps(event, ensure_ascii=False)}
+                if event["type"] in ("done", "failed"):
+                    break
+        finally:
+            cancelled.set()
+            # The subprocess checks cancellation while waiting, then kills and reaps itself.
+            if not task.done():
+                task.cancel()
+    return EventSourceResponse(stream())
 
 
 @router.post("/assist/test")

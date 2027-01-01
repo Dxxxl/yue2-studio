@@ -25,12 +25,12 @@ after each job. Uploads a queued or running job needs are never touched. You can
 
 **Theme**: *Follow system*, *Light* or *Dark*.
 
-## Claude assist
+## AI creative assistant
 
-**Provider** (Auto, Claude CLI, API key, Off), **Model**, **API key**, **Test** and **Clear key**. See
-[Ask Claude](ask-claude.md).
+**Provider** (Auto, Codex CLI, Anthropic API, Off), **Model**, **API key**, **Test** and **Clear key**. See
+[AI creative assistant](ask-claude.md).
 
-![Storage, appearance and Claude assist settings](images/settings-assist.png)
+![Storage, appearance and AI creative assistant settings](images/settings-assist.png)
 
 ## Engine status and models
 

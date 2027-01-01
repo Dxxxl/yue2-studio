@@ -16,7 +16,7 @@ and plays it back in your browser. Everything runs on your machine.
 | [Covers](covers.md) | Turning an existing recording into a new song: tasks, clips, *Continue from the clip* |
 | [Hum to song](hum-to-song.md) | Humming or recording a melody and growing a whole song from it, with the optional prosody adapter |
 | [Projects and albums](projects.md) | Tracklists, takes, ratings, choosing a final take, ⇧ Quality, album playback and ZIP export |
-| [Ask Claude](ask-claude.md) | Letting Claude fill in the title, style and lyrics from a one-line description |
+| [AI creative assistant](ask-claude.md) | Letting Codex CLI fill in the title, style and lyrics from a one-line description |
 | [LoRA adapters](lora-adapters.md) | Adding, stacking and scaling adapters for the planner and the acoustic model |
 | [Settings, memory and speed](settings.md) | Every setting, low-memory mode, fast numerics, the engine panel, measured timings |
 | [Troubleshooting](troubleshooting.md) | Error messages and what to do about them |

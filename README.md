@@ -5,7 +5,7 @@ on Apple Silicon. It wraps [mlx-Yue](https://github.com/vanch007/mlx-Yue) (the n
 the YuE2 pipeline: ABC score planning → semantic tokens → flow-matching acoustics → 48 kHz stereo
 VAE decode) in a single-process FastAPI server with a job queue, live progress over Server-Sent
 Events, a song library, score editing with regeneration, seed variations and audio-to-song covers.
-Music generation and voice conversion run on your Mac. Optional Ask Claude requests send the prompt,
+Music generation and voice conversion run on your Mac. Optional AI creative assistant requests send the prompt,
 selected form context and creative brief to the configured assistant service. The UI also loads abcjs
 from cdnjs for score rendering and optionally downloads a soundfont for score previews.
 
@@ -31,7 +31,7 @@ selected passages and RMS-matched playback volume. See [使用说明](docs/creat
 **Documentation:** the [user guide](docs/README.md) walks through every page with screenshots —
 [getting started](docs/getting-started.md), [creating songs](docs/creating-songs.md),
 [queue, library and songs](docs/library-and-songs.md), [covers](docs/covers.md),
-[hum to song](docs/hum-to-song.md), [projects](docs/projects.md), [Ask Claude](docs/ask-claude.md),
+[hum to song](docs/hum-to-song.md), [projects](docs/projects.md), [AI creative assistant](docs/ask-claude.md),
 [LoRA adapters](docs/lora-adapters.md), [settings](docs/settings.md) and
 [troubleshooting](docs/troubleshooting.md).
 
@@ -162,7 +162,7 @@ Cover is disabled (and the API answers 409) until the transcription models and f
 **Settings** (`#/settings`) — default preset, memory budget (6 GiB up to total RAM − 4 GiB, e.g. 6–12 on a
 16 GB Mac and 6–44 on 48 GB; default 24 capped to that), low-memory mode (Auto / On / Off, below), require-AC-power,
 fast numerics (on by default, see [Measured timings](#measured-timings-m5-max-48-gb-macos-27-memory-budget-24-gib)), theme,
-Claude assist (below), plus a live engine panel (state, precision, memory, low-memory mode, merged LoRAs,
+AI creative assistant (below), plus a live engine panel (state, precision, memory, low-memory mode, merged LoRAs,
 current job, model paths, the LoRA adapters found in `models/loras/` and why any of them is unusable).
 
 **Low-memory mode** loads the models one at a time: planning and song generation use the AR as usual,
@@ -174,27 +174,27 @@ models on every job (about 0.2–2.5 s per Quality song), so *Auto* (the default
 with 24 GB or less, or when the memory budget is below 14 GiB; *On* / *Off* force it. Changing it rebuilds
 the pipeline on the next job, and each song's `summary.json` records `low_memory`.
 
-### Claude assist
+### AI creative assistant
 
-Every generate page (Create, Cover, Hum) has an **Ask Claude** box: describe the song ("a bittersweet
-synth-pop duet about a long-distance call, 100 BPM") and Claude fills in the title, style tags,
+Every generate page (Create, Cover, Hum) has an **AI creative assistant** box: describe the song ("a bittersweet
+synth-pop duet about a long-distance call, 100 BPM") and the assistant fills in the title, style tags,
 section-tagged lyrics and — on Create — the mode and CFG, with a one-line "if it comes out X, change
-Y" note. With **Refine** on, the current form fields are sent along and Claude edits them instead of
+Y" note. With **Refine** on, the current form fields are sent along and the assistant edits them instead of
 starting over. The system prompt is `yue2_studio/assist_prompt.md` (the `yue2-prompt` skill adapted
 for the app); the reply is constrained to a JSON schema, so nothing needs parsing.
 
 Two providers, chosen in Settings (`auto` by default):
 
-- **`claude` CLI** — if [Claude Code](https://claude.com/claude-code) is installed and logged in,
-  nothing else is needed; the studio runs `claude -p` with your login (no MCP servers, skills or
-  hooks are loaded, and an exported `ANTHROPIC_API_KEY` is not passed through, so the call bills the
-  login). The default model is the CLI's own; set *Model* (e.g. `haiku`, `sonnet`) to override.
+- **Codex CLI** — install Codex CLI or the desktop app and run `codex login` once. The studio
+  uses your local login through `codex exec --output-schema` (ephemeral, read-only, user config
+  ignored; shell tools, hooks, plugins and apps disabled). No Anthropic key is needed. Leave *Model*
+  blank for the CLI default. [Setup and details](docs/ask-claude.md).
 - **Anthropic API** — paste an API key in Settings (or export `ANTHROPIC_API_KEY` before starting
   the server; Settings wins when both are set). Default model `claude-sonnet-5`. `POST /api/assist/test`
   (the *Test* button) checks the connection.
 
 What is sent: the system prompt, the page name, your request and — with Refine on — the current
-title/style/lyrics/mode/CFG. Nothing else (no audio, no job history). The key is stored **in plain
+title/style/lyrics/mode/CFG; the creative brief is always included. No audio or job history is attached. The key is stored **in plain
 text** in `data/app.db` and never returned by the API (`GET /api/settings` only reports
 `has_api_key`, which counts only the stored key); clear it with an empty value. `off` hides the box
 entirely; a missing CLI/key leaves it in place but disabled, with a tag and a hint saying why;
@@ -371,7 +371,7 @@ at `/api/docs` while the server runs): `GET /api/status`, `POST /api/jobs` (`cre
 /api/jobs/{id}`, `POST /api/jobs/{id}/cancel`, `GET /api/jobs/{id}/events` (SSE), song artifacts
 under `/api/songs/{id}/` (`audio.flac` with Range support, `audio.mp3`, `score.abc`, `plan.json`,
 `artifacts.zip`, `transcription/score.abc`), `POST /api/upload`, `GET|PUT /api/settings`,
-`POST /api/assist` (Ask Claude) and `POST /api/assist/test`.
+`POST /api/assist` (AI creative assistant) and `POST /api/assist/test`.
 
 ## Development
 
@@ -416,7 +416,7 @@ MLX), `engine.py` (pipeline wrapper), `lora.py` (adapter discovery + weight merg
 sampler, a `CachedNAR` subclass), `vae_encoder.py` (MLX port of the VAE encoder) — the last three
 plus `engine.py` are the only modules importing `mlx` —, `jobs.py` (validation, SQLite store),
 `worker.py` (thread, cancellation, event bus, normalisation), `api.py` (routes), `audio.py`
-(ffmpeg, uploads, zip), `assist.py` + `assist_prompt.md` (Ask Claude: CLI / API providers, schema,
+(ffmpeg, uploads, zip), `assist.py` + `assist_prompt.md` (AI creative assistant: CLI / API providers, schema,
 system prompt), `main.py` (app factory + CLI), `static/` (UI), `scripts/setup.py` (weights
 + doctor), `scripts/smoke.py` / `scripts/hum_smoke.py` (one generation through the engine with
 timings), `docs/PLAN.md` (design), `docs/API.md` (contract).

@@ -513,7 +513,7 @@ ASSIST_CONTEXT_LIMITS = {"title": 200, "style": 2000, "lyrics": 20000, "cot": 20
 
 class AssistBody(_Params):
     """``POST /api/assist``: the user's request, which form it is for, and (with Refine on) the
-    current form fields Claude should edit rather than replace."""
+    current form fields the assistant should edit rather than replace."""
 
     prompt: str = Field(min_length=1, max_length=4000)
     page: Literal["create", "cover", "hum"] = "create"
@@ -543,6 +543,11 @@ class AssistBody(_Params):
                 value = value[:ASSIST_CONTEXT_LIMITS[key]]
             out[key] = value
         return out
+
+
+class AssistStreamBody(AssistBody):
+    model: str | None = Field(default=None, max_length=80)
+    effort: Literal["low", "medium", "high", "xhigh"] = "low"
 
 
 def format_validation_error(error: ValidationError) -> str:

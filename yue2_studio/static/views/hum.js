@@ -60,7 +60,7 @@ export async function humView({ el, query, app }) {
   };
   // A new take is titled after its track (editable); the track name is not remembered as this form's title.
   if (banner) f.title.value = banner.track.name;
-  // Claude assist: fills title/style/lyrics; applyFields returns the previous values so the box can undo.
+  // AI creative assistant: fills title/style/lyrics; applyFields returns the previous values so the box can undo.
   function applyFields(fields) {
     const prev = {};
     for (const k of ["title", "style", "lyrics"]) if (k in fields) { prev[k] = f[k].value; f[k].value = fields[k] ?? ""; }
@@ -142,7 +142,7 @@ export async function humView({ el, query, app }) {
       h("label", { class: "field" }, h("span", { class: "lbl" }, "Title"), f.title),
       h("label", { class: "field" }, h("span", { class: "lbl" }, h("span", {}, "Style"), h("span", {}, "required")), f.style),
       h("label", { class: "field" }, h("span", { class: "lbl" }, h("span", {}, "Lyrics"), h("span", {}, "required")), f.lyrics)),
-    h("div", { class: "panel sticky stack" },
+    h("div", { class: "panel sticky stack" }, assist.outputEl,
       h("label", { class: "field" }, h("span", { class: "lbl" }, "Prosody adapter"), f.adapter, adapterHint),
       prosodyBox,
       h("div", { class: "field" }, h("span", { class: "lbl" }, "Preset"), presets),
@@ -155,7 +155,7 @@ export async function humView({ el, query, app }) {
   // Restore the last-used upload only if it still exists on the server — and only if the user has not
   // already dropped/recorded a fresh file while the list was loading.
   picker.refresh().then(() => { if (saved.upload_id && !upload && !dirty) { const u = picker.set(saved.upload_id); if (u) usePicked(u); else collect(); } });
-  return { unmount: () => { app.listeners.delete(listener); app.listeners.delete(assist.onStatus); rec.stop(true); } };
+  return { unmount: () => { app.listeners.delete(listener); app.listeners.delete(assist.onStatus); assist.dispose(); rec.stop(true); } };
 }
 
 /** MediaRecorder-based recorder with a level meter, timer and playback preview. */

@@ -17,7 +17,7 @@ Both sides implement this document independently; any change here must be made h
 | 404  | `not_found`          | unknown job/group/upload/project/track id, missing artifact (e.g. `plan.json` for a failed job), `PATCH/DELETE /api/takes/{id}` for a job that is not a take |
 | 409  | `conflict`           | cancel of done/failed/cancelled job; delete of running job; cover when `status.cover.available=false`; attaching a job that is already a take of another track (without `move`); choosing a take that is not `done`; album export with nothing exportable |
 | 413  | `too_large`          | upload > 200 MB |
-| 502  | `assist_failed`      | `POST /api/assist[/test]`: Claude ran but failed (not logged in, key rejected, rate limited, timeout, unusable output); `message` is readable as-is |
+| 502  | `assist_failed`      | `POST /api/assist[/test]`: The assistant ran but failed (not logged in, key rejected, rate limited, timeout, unusable output); `message` is readable as-is |
 | 503  | `assist_unavailable` | `POST /api/assist[/test]` when `status.assist.provider` is null; `message` = `status.assist.reasons` joined with `; ` |
 | 503  | `engine_unavailable` | engine failed to load / models missing (`status.models.present=false`); `audio.mp3` or `album.zip?format=mp3` without ffmpeg |
 | 500  | `internal_error`     | anything else |
@@ -273,12 +273,11 @@ a settings change at the next job's rebuild. `memory` describes this Mac and the
 (`auto|on|off`) and `low_memory_effective` what jobs will use (`auto` = on when total RAM ≤ 24 GiB or the budget is
 below 14 GiB).
 
-`assist` says whether "Ask Claude" can run: `provider ∈ cli|api|null` is what a request would use right now
-(`settings.assist_provider` resolved against what is installed: `auto` = the `claude` CLI when on PATH, else the
-API when a key is set), `cli` = the CLI is on PATH, `api_key` = a key is set (Settings or `ANTHROPIC_API_KEY`),
+`assist` says whether "AI creative assistant" can run: `provider ∈ cli|api|null` is what a request would use right now
+(`settings.assist_provider` resolved against what is installed: `auto` = a found and logged-in Codex CLI, else the
+Anthropic API when a key is set), `cli` = the Codex CLI binary was found, `api_key` = a key is set (Settings or `ANTHROPIC_API_KEY`),
 `model` = `settings.assist_model` or the provider default (`null` for the CLI, which picks its own;
-`claude-sonnet-5` for the API), `reasons` = why `provider` is null (`[]` otherwise), e.g. `claude CLI not found on
-PATH`, `no API key: add one in Settings or set ANTHROPIC_API_KEY`, `assist is turned off in Settings`.
+`claude-sonnet-5` for the API), `reasons` = why `provider` is null (`[]` otherwise), e.g. `Codex CLI not found; install Codex CLI or the Codex desktop app`, `no API key: add one in Settings or set ANTHROPIC_API_KEY`, `assist is turned off in Settings`.
 
 ### Settings
 
@@ -300,7 +299,7 @@ subset, ignores unknown keys, and returns the full object; a rejected patch (400
 | `low_memory` | enum(auto\|on\|off) | default `auto`. mlx-Yue low-memory mode: synthesis precomputes the acoustic conditioning with the BF16 AR, releases it, then loads the NAR, so only one of AR / NAR is resident (and decoding releases both: ~5.3 GiB peak instead of ~10 GiB for a 3-minute song; bit-identical audio), and the guard's swap / available-memory / pressure thresholds are relaxed. Models reload every job (≈0.2–2.5 s per Quality song). `auto` = on when total RAM ≤ 24 GiB or the effective budget is below 14 GiB. A change of the *effective* value rebuilds the pipeline on the next job; recorded as `low_memory` in `summary.json` |
 | `low_memory_effective` | bool | **read-only**: what `low_memory` resolves to on this Mac with the saved budget |
 | `machine_ram_gib`, `min_memory_budget_gib`, `max_memory_budget_gib` | float | **read-only**: total RAM and the accepted `memory_budget_gib` range on this Mac (same as `status.memory`) |
-| `assist_provider` | enum(auto\|cli\|api\|off) | `auto` (default) = `claude` CLI if installed, else the API when a key is set |
+| `assist_provider` | enum(auto\|cli\|api\|off) | `auto` (default) = found and logged-in Codex CLI, else Anthropic API when a key is set |
 | `assist_model` | str | ≤ 80 chars, stripped; `""` = provider default (CLI: its own default; API: `claude-sonnet-5`). The API provider forces a `tool_use`, which `claude-fable-5-1` / the Mythos models reject — the API's 400 then surfaces as-is in a 502 `assist_failed` |
 | `anthropic_api_key` | str | **write-only**, ≤ 200 chars, stripped; stored in plain text in `data/app.db`. `PUT` semantics: key absent → unchanged, `""` → cleared, non-empty → saved. Never present in a response |
 | `has_api_key` | bool | **read-only**: a key is *stored* in Settings. The `ANTHROPIC_API_KEY` env fallback is not counted here — `status.assist.api_key` reports stored-or-env |
@@ -491,24 +490,30 @@ transcription), so only a **queued or running** job pins one.
 
 Responses never contain `anthropic_api_key`; they carry `has_api_key` instead (see the Settings model).
 
-### `POST /api/assist` — "Ask Claude"
+### `POST /api/assist/stream`
+
+Same body as `/api/assist` with optional Codex-only overrides `model` (up to 80 characters,
+blank uses Settings) and `effort` (low, medium, high or xhigh, default low). SSE data contains JSON
+with `type` set to `status` or `output` with `text`, then `done` with `result` or `failed` with `message`.
+
+### `POST /api/assist` — "AI creative assistant"
 
 Body `{"prompt": str, "page": enum(create|cover|hum) = "create", "context": {title?, style?, lyrics?, cot?, cfg_scale?} | null}`.
 `prompt` is 1..4000 chars after stripping (400 otherwise). `context` is the current form when the user asked to
-*refine* it: Claude is then told to return only the fields that change. Only its `title`/`style`/`lyrics`/`cot`/
+*refine* it: the assistant is then told to return only the fields that change. Only its `title`/`style`/`lyrics`/`cot`/
 `cfg_scale` keys are used (others dropped), values must be scalars (string, number or null — bools and nested
 values are a 400) and strings are capped at the field limits. Runs the resolved provider
 (`status.assist.provider`) with a fixed system prompt (`yue2_studio/assist_prompt.md`, an adaptation of the
 `yue2-prompt` skill) and a JSON schema, so the reply is always structured. Blocking on the server for the duration of
-the model call (typically 5–30 s).
+the model call (up to 600 s for Codex CLI, 120 s for Anthropic API).
 
 → 200
 ```json
 {"fields": {"title": "…", "style": "…", "lyrics": "[Intro]\n…", "cot": "full"},
  "notes": "if it comes out too polished, add `lo-fi, live room`", "provider": "cli",
- "model": "claude-haiku-4-5-20251001", "seconds": 12.3}
+ "model": null, "seconds": 12.3}
 ```
-`fields` holds only the keys Claude set (strings stripped, empty strings and nulls dropped; `cot`/`cfg_scale` never on
+`fields` holds only the keys the assistant set (strings stripped, empty strings and nulls dropped; `cot`/`cfg_scale` never on
 `cover`/`hum`), each within the form's limits (title ≤ 200, style ≤ 2000, lyrics ≤ 20000, `cfg_scale` 0..20). One
 exception: on `create` an explicit `"cfg_scale": null` is kept — it means "back to the engine default", so a Refine
 can reset the CFG field.
@@ -541,7 +546,7 @@ right-aligned; the current route's link (or the Generate summary) carries `aria-
 | `#/project/{id}` | `GET /api/projects/{id}`: editable name/description, "Play album" queues the chosen takes in the bottom player bar (playback survives navigation and reloads of the page), Export ZIP (FLAC / MP3 when `status.ffmpeg`), draggable tracklist (`PUT …/order`), per-track takes with thumbs/stars/note, Choose, Detach, "New take" → `#/create?track=`, `#/cover?track=`, `#/hum?track=` |
 | `#/settings` | settings drawer/page |
 
-`#/create`, `#/cover` and `#/hum` carry an "Ask Claude" box (prompt + *Refine current form* toggle → `POST
+`#/create`, `#/cover` and `#/hum` carry an "AI creative assistant" box (prompt + *Refine current form* toggle → `POST
 /api/assist`; hidden when `assist_provider` is `off`, otherwise rendered disabled with a tag and a hint from
 `status.assist.reasons` when `status.assist.provider` is null) that fills the form fields and shows `notes`.
 
@@ -553,7 +558,7 @@ The UI polls `GET /api/status` every 5 s and `GET /api/jobs?status=queued,runnin
 
 ## 5. Flows
 
-Ask Claude (any generate page):
+AI creative assistant (any generate page):
 ```
 #/create|cover|hum  ──POST /api/assist {prompt, page, context?}──▶ 200 {fields, notes}
       │ fields are written into the form (only the returned keys; Refine keeps the rest), notes shown under the box

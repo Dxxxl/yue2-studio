@@ -280,7 +280,7 @@ details[open].menu > summary { margin-bottom: 0; }
 .menu-list a:hover { background: var(--surface-2); text-decoration: none; }
 .project-picker { flex: 1 1 320px; }
 
-/* Claude assist (assistBox() in ui.js) */
+/* AI creative assistant (assistBox() in ui.js) */
 .panel.assist { gap: 8px; border-color: color-mix(in srgb, var(--accent) 40%, var(--accent-soft)); background: color-mix(in srgb, var(--accent-soft) 30%, var(--surface)); }
 .assist textarea { min-height: 0; }
 .assist .result { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; line-height: 1.4; }
@@ -314,3 +314,6 @@ button.lyrics-btn:hover, button.lyrics-btn[aria-expanded="true"] { color: var(--
 .compare-diff table { width: 100%; table-layout: fixed; font-size: 13px; }
 .compare-diff th, .compare-diff td { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
 .compare-diff th:first-child { width: 14%; }
+
+.assist-output { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 520px; min-height: 180px; overflow-y: auto; font-size: 12px; line-height: 1.6; margin: 0; }
+.assist-console { min-width: 0; }

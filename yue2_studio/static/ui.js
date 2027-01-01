@@ -1,5 +1,5 @@
 // Small DOM/format helpers shared by all views.
-import { api, songUrl } from "./api.js";
+import { api, songUrl, streamAssist } from "./api.js";
 import { voiceEstimate } from "./voice-progress.js";
 
 export function h(tag, attrs = {}, ...children) {
@@ -463,30 +463,39 @@ export async function trackBanner(trackId, { onDismiss = null } = {}) {
   return { el, track };
 }
 
-// -- Claude assist ---------------------------------------------------------------------------
+// -- AI creative assistant ---------------------------------------------------------------------------
 
 const ASSIST_LABELS = { title: "title", style: "style", lyrics: "lyrics", cot: "mode", cfg_scale: "CFG" };
 
 /**
- * "Ask Claude" panel for the Create/Cover/Hum forms: a prompt, POST /api/assist, and the answer's
+ * "AI creative assistant" panel for the Create/Cover/Hum forms: a prompt, POST /api/assist, and the answer's
  * fields pushed into the form through `apply(fields)`, which sets whatever keys are present and
  * returns the previous values for those keys (that snapshot drives Undo/Redo). `getContext()` is the
  * current form state, sent only when "Refine" is on. Returns {el, onStatus}; views add onStatus to
  * app.listeners and delete it in unmount so the provider tag / hint follow /api/status.
  */
 export function assistBox({ page, app, getContext, apply }) {
-  let busy = false, available = false;
+  let busy = false, available = false, disposed = false;
+  let controller;
+  const model = h("select", {"aria-label":"助手模型"}, [["", "跟随设置"], ["gpt-6.2-sol", "GPT-6.2-Sol"], ["gpt-6.2-astra", "GPT-6.2-Astra"], ["gpt-6.1-terra", "GPT-6.1 Terra"]].map(([value,label])=>h("option", {value,selected:value===store.get("assist.model", "")},label)));
+  const effort = h("select", {"aria-label":"思考强度"}, [["low","低 · 更快"],["medium","中 · 均衡"],["high","高 · 深入打磨"],["xhigh","更高 · 耗时更长"]].map(([value,label])=>h("option",{value,selected:value===store.get("assist.effort","low")},label)));
+  const output = h("pre", {class:"assist-output", "aria-label":"助手输出"});
+  const state = h("span", {class:"hint"}, "等待构思请求");
+  const outputEl = h("section", {class:"panel stack assist-console"}, h("h3",{},"助手输出"), state, h("span",{class:"hint"},"展示运行状态、连接重试和公开返回内容；完整结果返回后自动填入表单。"),output);
+  function appendOutput(text) { output.textContent = (output.textContent + text + "\n").slice(-60000); output.scrollTop=output.scrollHeight; }
   const tag = h("span", { class: "tag" }, "…");
-  const prompt = h("textarea", { rows: 2, "aria-label": "Ask Claude", placeholder: "Describe the song — genre, mood, vocals, language, tempo, length…",
+  const prompt = h("textarea", { rows: 2, "aria-label": "AI creative assistant", placeholder: "Describe the song — genre, mood, vocals, language, tempo, length…",
     onkeydown: (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); ask(); } } });
   const refine = h("input", { type: "checkbox", checked: !!store.get("assist.refine", false), onchange: () => store.set("assist.refine", refine.checked) });
-  const btn = h("button", { type: "button", class: "primary sm", onclick: ask }, "Ask Claude");
+  const btn = h("button", { type: "button", class: "primary sm", onclick: ask }, "AI creative assistant");
+  const cancel = h("button", {type:"button", class:"ghost sm", hidden:true, onclick:()=>controller?.abort()}, "停止构思");
   const hint = h("div", { class: "hint", hidden: true });
   const result = h("div", { class: "result", hidden: true });
   const el = h("div", { class: "panel assist stack" },
-    h("div", { class: "row between" }, h("b", {}, "Ask Claude"), tag),
+    h("div", { class: "row between" }, h("b", {}, "AI creative assistant"), tag),
     prompt,
-    h("div", { class: "row between" }, h("label", { class: "check small", title: "Send the current fields so Claude edits them instead of starting over" }, refine, "Refine what's already in the form"), btn),
+    h("div", {class:"grid2"}, h("label",{class:"field"},h("span",{class:"lbl"},"模型"),model),h("label",{class:"field"},h("span",{class:"lbl"},"思考强度"),effort)),
+    h("div", { class: "row between" }, h("label", { class: "check small", title: "Send the current fields so the assistant edits them instead of starting over" }, refine, "Refine what's already in the form"), btn, cancel),
     hint, result);
 
   function onStatus(status) {
@@ -494,13 +503,15 @@ export function assistBox({ page, app, getContext, apply }) {
     available = !!(a && a.provider);
     // "off" comes from the poll's reasons so another tab's provider change shows up here; app.settings is the fallback.
     const off = !available && (a && a.reasons && a.reasons.length ? a.reasons.some((r) => /turned off in settings/i.test(r)) : !!(app.settings && app.settings.assist_provider === "off"));
+    outputEl.hidden = off;
+    model.closest(".grid2").hidden = a?.provider !== "cli";
     el.hidden = off; // Off = no box at all; it comes back on the next poll / settings save
-    tag.textContent = available ? a.provider.toUpperCase() : "unavailable";
+    tag.textContent = available ? (a.provider === "cli" ? "Codex CLI" : "Anthropic API") : "unavailable";
     tag.className = `tag${available ? " ok" : ""}`;
     tag.title = available && a.model ? `model ${a.model}` : "";
     hint.hidden = available;
     if (!status) fill(hint, "Waiting for the server…");
-    else if (!available) fill(hint, "Install the Claude CLI or add an API key in ", h("a", { href: "#/settings" }, "Settings"), ".",
+    else if (!available) fill(hint, "Install the Codex CLI or add an API key in ", h("a", { href: "#/settings" }, "Settings"), ".",
       a && a.reasons && a.reasons.length ? h("ul", { style: "margin:2px 0 0 16px" }, a.reasons.map((r) => h("li", {}, r))) : null);
     prompt.disabled = !available;
     btn.disabled = busy || !available;
@@ -509,11 +520,21 @@ export function assistBox({ page, app, getContext, apply }) {
     const text = prompt.value.trim();
     if (!text) return prompt.focus();
     if (busy || !available) return;
-    busy = true; btn.disabled = true; btn.textContent = "Thinking…";
+    controller = new AbortController();
+    busy = true; cancel.hidden=false; btn.disabled = true; btn.textContent = "Thinking…";
+    model.disabled = effort.disabled = true;
+    store.set("assist.model", model.value); store.set("assist.effort", effort.value);
+    output.textContent=""; const started=Date.now();
+    const timer=setInterval(()=>{ state.textContent=`构思中 · 已等待 ${Math.floor((Date.now()-started)/1000)} 秒`; },1000);
     try {
       const allContext = getContext();
       const ctx = refine.checked ? allContext : allContext?.creative_brief ? { creative_brief: allContext.creative_brief } : null;
-      const r = await api.assist({ prompt: text, page, context: ctx && Object.keys(ctx).length ? ctx : null });
+      const r = await streamAssist({ prompt: text, page, model:model.closest(".grid2").hidden ? null : model.value, effort:effort.value, context: ctx && Object.keys(ctx).length ? ctx : null }, (event)=>{
+        if (event.text) appendOutput(({"thread.started":"已建立 Codex 会话", "turn.started":"模型开始处理请求", "turn.completed":"模型已返回，正在校验结果"})[event.text] || event.text);
+      }, controller.signal);
+      if (disposed) return;
+      state.textContent=`已完成 · ${Number(r.seconds).toFixed(1)} 秒`;
+      appendOutput(JSON.stringify(r.fields,null,2));
       const fields = r.fields || {};
       let snap = Object.keys(fields).length ? await apply(fields) : null; // save the old draft before applying
       const same = (x, y) => (x === null || x === undefined ? "" : String(x)) === (y === null || y === undefined ? "" : String(y));
@@ -523,11 +544,12 @@ export function assistBox({ page, app, getContext, apply }) {
         h("span", { class: "muted" }, keys.length ? `Applied: ${keys.map((k) => ASSIST_LABELS[k] || k).join(", ")}` : "No changes"), undo,
         h("span", { class: "muted num" }, `${r.provider}${r.model ? ` · ${r.model}` : ""} · ${Number(r.seconds).toFixed(1)}s`));
       result.hidden = false;
-    } catch (e) { toastError(e); }
-    busy = false; btn.textContent = "Ask Claude"; btn.disabled = !available; // prompt stays: refinements are one edit away
+    } catch (e) { if (!disposed) { state.textContent=e.name === "AbortError" ? "已停止构思" : "构思失败"; appendOutput(e.name === "AbortError" ? "已停止，可切换模型重新构思。" : e.message); if (e.name !== "AbortError") toastError(e); } }
+    finally { clearInterval(timer); model.disabled=effort.disabled=false; cancel.hidden=true;
+      busy = false; btn.textContent = "AI creative assistant"; btn.disabled = !available; } // prompt stays: refinements are one edit away
   }
   onStatus(app.status);
-  return { el, onStatus };
+  return { el, outputEl, onStatus, dispose() { disposed=true; controller?.abort(); } };
 }
 
 // -- lyrics popover --------------------------------------------------------------------------
