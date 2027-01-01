@@ -1,6 +1,7 @@
 import { api, songUrl } from "../api.js";
 import { confirmDialog, fill, fmt, groupLabel, h, jobTitle, loraLabel, modeLabel, projectPicker, projectTag, STAGE_NAMES, store, toast, toastError } from "../ui.js";
-import { playButton, player } from "../player.js";
+import { record } from "../record.js";
+import { player } from "../player.js";
 
 /** "made in 1m 34s" with the per-stage split and realtime factor as its tooltip; null without a recorded total. */
 function genTime(t) {
@@ -33,7 +34,7 @@ export async function libraryView({ el, query }) {
     kind: h("select", { id: "l-kind", onchange: (e) => { filters.kind = e.target.value; load(); } }, [["", "All kinds"], ["create", "Create"], ["regenerate", "Regenerate"], ["cover", "Cover"], ["hum", "Hum"], ["voice_convert", "我的音色演唱"]].map(([v, t]) => h("option", { value: v }, t))),
     preset: h("select", { id: "l-preset", onchange: (e) => { filters.preset = e.target.value; paint(); } }, [["", "All presets"], ["quality", "Quality"], ["fast", "Fast"], ["custom", "Custom"]].map(([v, t]) => h("option", { value: v }, t))),
     group: h("select", { id: "l-group", onchange: (e) => { filters.group = e.target.value; load(); } }),
-    q: h("input", { id: "l-q", type: "search", placeholder: "Search title, style, lyrics…", oninput: (e) => { filters.q = e.target.value.toLowerCase(); paint(); } }),
+    q: h("input", { id: "l-q", type: "search", placeholder: "搜索歌名、曲风或歌词…", oninput: (e) => { filters.q = e.target.value.toLowerCase(); paint(); } }),
   };
   const grid = h("div", { class: "grid-cards" });
   const count = h("span", { class: "sub" });
@@ -152,7 +153,7 @@ export async function libraryView({ el, query }) {
       more.textContent = `Load more (${jobs.length} of ${total})`;
       jobs.forEach((j) => j.group_id && knownGroups.add(j.group_id));
       const groups = [...knownGroups];
-      fill(f.group, h("option", { value: "" }, "All groups"), groups.map((g) => h("option", { value: g, selected: g === filters.group }, groupLabel(g) ? fmt.excerpt(groupLabel(g), 30) : `group ${g.slice(0, 6)}`)));
+      fill(f.group, h("option", { value: "" }, "全部分组"), groups.map((g) => h("option", { value: g, selected: g === filters.group }, groupLabel(g) ? fmt.excerpt(groupLabel(g), 30) : `分组 ${g.slice(0, 6)}`)));
       f.group.hidden = groups.length === 0;
       paint();
       if (bad) { badJobs = bad.jobs; paintBad(); }
@@ -171,20 +172,24 @@ export async function libraryView({ el, query }) {
 
   function songCard(j) {
     const g = gidx[j.id];
-    return h("div", { class: "card" + (selected.has(j.id) ? " selected" : "") },
-      h("div", { class: "row between" },
-        h("div", { class: "row nowrap", style: "min-width:0" }, selBox(j), h("a", { class: "title", href: `#/song/${j.id}` }, jobTitle(j))),
-        h("div", { class: "row", style: "gap:4px" }, h("span", { class: "tag" }, j.kind), g ? h("a", { class: "tag accent", href: `#/library?group=${g.gid}`, title: "Show this group", onclick: (e) => { e.preventDefault(); filters.group = g.gid; f.group.value = g.gid; load(); } }, `var ${g.n}/${g.total}`) : null, projectTag(j))),
+    const details = h("details", { class: "record-details" },
+      h("summary", {}, "曲目信息"),
+      h("div", { class: "row", style: "gap:4px" }, h("span", { class: "tag" }, j.kind), g ? h("a", { class: "tag accent", href: `#/library?group=${g.gid}`, title: "Show this group", onclick: (e) => { e.preventDefault(); filters.group = g.gid; f.group.value = g.gid; load(); } }, `var ${g.n}/${g.total}`) : null, projectTag(j)),
       h("p", { class: "small muted" }, fmt.excerpt(j.params.style, 90)),
       h("div", { class: "meta" },
-        h("span", {}, h("b", { class: "num" }, fmt.dur(j.timing && j.timing.audio_seconds))),
         genTime(j.timing),
         h("span", {}, "preset ", h("b", {}, j.kind === "voice_convert" ? `Seed-VC · ${j.params.steps} 步` : j.preset)), j.loras && j.loras.length ? h("span", {}, "lora ", h("b", {}, loraLabel(j.loras))) : null, h("span", {}, "seed ", h("b", { class: "num" }, j.seed)),
         h("span", {}, "mode ", h("b", {}, modeLabel(j))), h("span", { title: j.created_at }, fmt.when(j.created_at)),
         j.truncated ? h("span", { class: "tag warn", title: j.truncated.reason }, "truncated") : null),
-      h("div", { class: "row between" },
-        h("div", { class: "row", style: "gap:4px" }, playButton(j, { label: true }), h("a", { class: "btn ghost sm", href: songUrl(j.id, "audio.flac"), download: true }, "FLAC"), h("a", { class: "btn ghost sm", href: songUrl(j.id, "audio.mp3"), download: true }, "MP3"), h("a", { class: "btn ghost sm", href: songUrl(j.id, "artifacts.zip") }, "ZIP")),
-        h("button", { class: "ghost sm danger", onclick: () => remove(j) }, "Delete")));
+      h("button", { class: "ghost sm danger", onclick: () => remove(j) }, "删除作品"));
+    const downloads = h("div", { class: "record-downloads" },
+      [["FLAC", "audio.flac"], ["MP3", "audio.mp3"], ["ZIP", "artifacts.zip"]].map(([label, file]) =>
+        h("a", { href: songUrl(j.id, file), download: true, "aria-label": `下载 ${jobTitle(j)} ${label}` }, label)));
+    return record(j, {
+      checkbox: selBox(j), selected: selected.has(j.id),
+      extra: [j.truncated ? h("span", { class: "tag warn" }, "已截断") : null,
+        h("div", { class: "record-tools" }, details, downloads)],
+    });
   }
 
   function badRow(j) {

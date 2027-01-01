@@ -27,9 +27,9 @@ export async function createView({ el, query, app }) {
   if (banner) trackId = banner.track.id;
 
   const f = {
-    title: h("input", { id: "f-title", type: "text", value: saved.title, placeholder: "Optional display title", autocomplete: "off" }),
-    style: h("textarea", { id: "f-style", rows: 2, placeholder: "e.g. dreamy indie pop, female vocal, warm guitars, 96 BPM", required: true }, saved.style),
-    lyrics: h("textarea", { id: "f-lyrics", class: "lyrics", placeholder: "[Verse]\nfirst line…\n\n[Chorus]\n…", required: true }, saved.lyrics),
+    title: h("input", { id: "f-title", type: "text", value: saved.title, placeholder: "给这首歌起个名字（选填）", autocomplete: "off" }),
+    style: h("textarea", { id: "f-style", rows: 3, placeholder: "例如，轻快的城市流行，清亮女声，律动贝斯，120 BPM", required: true }, saved.style),
+    lyrics: h("textarea", { id: "f-lyrics", class: "lyrics", placeholder: "[Verse]\n写下第一句歌词…\n\n[Chorus]\n…", required: true }, saved.lyrics),
     seed: seedField({ id: "f-seed", seed: saved.seed, random: saved.random_seed !== false, onChange: () => { collect(); updateCount(); } }),
     cfg: h("input", { id: "f-cfg", type: "number", min: 0, max: 20, step: 0.1, value: saved.cfg_scale, placeholder: "engine default" }),
     abc: h("textarea", { id: "f-abc", class: "mono", rows: 8, placeholder: "X:1\nT:\nM:4/4\nL:1/16\nK:C\n…" }, saved.abc),
@@ -61,6 +61,9 @@ export async function createView({ el, query, app }) {
     collect(); notebook.changed();
     return prev;
   }
+  const discTitle = h("strong");
+  const lyricCount = h("span", { class: "hint" });
+  const settingsNote = h("small");
   const notebook = creativeNotebook({ fields: f, initial: saved, detached: !!query.from, onChange: collect });
   await notebook.ready;
   if (query.from) history.replaceState(null, "", trackId ? `#/create?track=${encodeURIComponent(trackId)}` : "#/create");
@@ -87,18 +90,34 @@ export async function createView({ el, query, app }) {
     try { await notebook.checkpoint("添加副歌间奏前"); f.lyrics.value = text; f.lyrics.dispatchEvent(new Event("input", { bubbles: true })); toast(`已增加 ${n} 处器乐间奏，可继续编辑`, "ok"); } catch (e) { toastError(e); }
   }
 
-  const form = h("form", { class: "stack", onsubmit: onSubmit },
-    h("div", { class: "stack" }, notebook.el, assist.el,
-      h("label", { class: "field" }, h("span", { class: "lbl" }, "Title"), f.title),
-      h("label", { class: "field" }, h("span", { class: "lbl" }, h("span", {}, "Style"), h("span", {}, "required")), f.style),
-      h("div", { class: "chips", "aria-label": "Genre suggestions" }, GENRES.map((g) => h("button", { type: "button", class: "chip", onclick: () => { f.style.value = f.style.value.trim() ? f.style.value.replace(/,?\s*$/, ", ") + g : g; f.style.focus(); f.style.dispatchEvent(new Event("input", { bubbles: true })); } }, g))),
-      h("label", { class: "field" }, h("span", { class: "lbl" }, h("span", {}, "Lyrics"), h("span", {}, "section tags below")), f.lyrics),
-      h("div", { class: "chips", "aria-label": "Insert section tag" }, SECTIONS.map((t) => h("button", { type: "button", class: "chip", onclick: () => insertTag(t) }, t)), h("button", { type: "button", class: "chip", onclick: chorusBreaks }, "副歌后补间奏")),
-      abcDetails),
-    h("div", { class: "panel stack" },
+  // Menus insert the original engine tokens, while the editor shows short labels.
+  function insertMenu(label, names, action) {
+    return h("select", { class: "insert-menu", "aria-label": label, onchange: e => {
+      const index = e.target.selectedIndex - 1;
+      e.target.selectedIndex = 0;
+      if (index >= 0) action(index);
+    } }, h("option", { disabled: true, selected: true }, "＋ " + label),
+      names.map(name => h("option", {}, name)));
+  }
+  const genres = insertMenu("添加曲风", ["流行女声", "低保真嘻哈", "电影配乐", "独立摇滚", "爵士三重奏", "电子舞曲", "钢琴抒情", "城市流行"], i => {
+    const style = f.style.value.trim();
+    f.style.value = style ? style.replace(/,?\s*$/, ", ") + GENRES[i] : GENRES[i];
+    f.style.focus();
+    f.style.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const sections = insertMenu("插入段落", ["前奏", "主歌", "预副歌", "副歌", "桥段", "间奏", "尾奏", "副歌后补间奏"],
+    i => i === SECTIONS.length ? chorusBreaks() : insertTag(SECTIONS[i]));
+  const editor = h("section", { class: "panel compose-editor" },
+    h("label", { for: "f-title" }, "歌名"), f.title,
+    h("div", { class: "row between" }, h("label", { for: "f-style" }, "曲风描述"), genres), f.style,
+    h("div", { class: "row between" }, h("label", { for: "f-lyrics" }, "歌词"),
+      h("div", { class: "row" }, lyricCount, sections)), f.lyrics);
+  const advanced = h("details", { class: "compose-advanced" },
+    h("summary", {}, "高级设置", settingsNote),
+    h("div", { class: "stack" },
       h("label", { class: "field" }, h("span", { class: "lbl" }, "Mode (chain of thought)"), cotSeg,
         h("span", { class: "hint" }, "full = plan score + arrangement, melody = plan melody only, off = no score")),
-      h("div", { class: "field" }, h("span", { class: "lbl" }, "Preset"), presets),
+      abcDetails,
       h("div", { class: "field" }, h("span", { class: "lbl" }, "LoRA adapters"), loras,
         h("span", { class: "hint" }, "Merged into the AR / acoustic weights for this job; stack an AR adapter with a NAR one. Scale 1 = as trained."), instHint),
       h("div", { class: "grid2" },
@@ -107,25 +126,76 @@ export async function createView({ el, query, app }) {
       h("div", { class: "grid2" },
         h("label", { class: "field" }, h("span", { class: "lbl" }, "Variations"), f.count),
         h("label", { class: "check", style: "align-self:end;padding-bottom:6px" }, f.random, "random seeds")),
-      variationsHint,
-      submit));
-  // Results: jobs submitted from this page (persisted ids), newest first; live cards while running.
+      variationsHint));
+  const draftPanel = h("div", { id: "compose-drafts", hidden: true }, notebook.el);
+  const aiPanel = h("div", { id: "compose-assist", hidden: true }, assist.el, assist.outputEl);
+  const tools = h("div", { class: "row compose-tools" });
+  function tool(label, panel) {
+    const button = h("button", { type: "button", "aria-expanded": "false", "aria-controls": panel.id,
+      onclick: () => {
+        const open = panel.hidden;
+        for (const item of [draftPanel, aiPanel]) item.hidden = item !== panel || !open;
+        for (const btn of tools.children) btn.setAttribute("aria-expanded", String(btn === button && open));
+      } }, label);
+    tools.append(button);
+    return button;
+  }
+  tool("草稿与版本", draftPanel);
+  const aiButton = tool("✦ AI 创作助手", aiPanel);
+  const syncAssistant = () => { aiButton.hidden = assist.el.hidden; };
+  app.listeners.add(syncAssistant);
+  syncAssistant();
+  function preview() {
+    discTitle.textContent = f.title.value.trim() || "未命名作品";
+    lyricCount.textContent = f.lyrics.value.replace(/\[[^\]\n]+\]|\s/g, "").length + " 字";
+    const changes = [cot !== "full", f.abc.value.trim(), loras.value().length,
+      !f.seed.isRandom(), f.cfg.value, Number(f.count.value) > 1].filter(Boolean).length;
+    settingsNote.textContent = changes ? `已调整 ${changes} 项` : "默认";
+  }
+  preview();
+  // Decorative rhythm, independent of audio playback or measured levels.
+  const rhythm = h("div", { class: "draft-rhythm", "aria-hidden": "true" },
+    Array.from({ length: 48 }, (_, i) => {
+      const height = 5 + Math.sin(Math.PI * i / 47) * (7 + 14 * Math.sin(i * 1.86) ** 2);
+      return h("i", { style: `height:${height}px;animation-delay:-${(i * 137) % 1600}ms` });
+    }));
+  const form = h("form", { class: "compose-form", onsubmit: onSubmit },
+    editor,
+    h("aside", { class: "panel compose-controls stack" },
+      h("div", { class: "sleeve", style: "--hue:0deg", "aria-hidden": "true" }, h("span", { class: "vinyl" })),
+      discTitle, rhythm, presets, advanced, submit));
+  let quietTimer;
+  editor.addEventListener("input", () => {
+    form.classList.add("writing");
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => form.classList.remove("writing"), 700);
+  });
+  form.addEventListener("invalid", e => {
+    if (advanced.contains(e.target)) advanced.open = true;
+  }, true);
+  cotSeg.addEventListener("click", collect);
+  presets.addEventListener("click", collect);
+  presets.addEventListener("change", collect);
+  // Restore recent results below the editor, newest first.
   const results = h("div", { class: "stack" });
-  const resultsEmpty = h("div", { class: "empty" }, "Songs you create here appear in this column — play them as soon as they finish, then tweak and submit another take.");
-  const resultsHead = h("div", { class: "row between" }, h("h3", {}, "Results"), h("button", { type: "button", class: "ghost sm", onclick: clearResults }, "Clear list"));
+  const resultsHead = h("div", { class: "row between" }, h("h2", {}, "生成结果"),
+    h("button", { type: "button", class: "ghost sm", onclick: clearResults }, "Clear list"));
+  const historyPanel = h("section", { class: "compose-history stack", hidden: true }, resultsHead, results);
   const live = new Map(); // id -> liveCard
-  fill(el, h("div", { class: "view-head" }, h("h1", {}, "Create"), h("span", { class: "sub" }, "Describe the style, write lyrics with section tags, pick a preset — results play right here.")),
-    banner ? banner.el : null,
-    h("div", { class: "cols results-layout" }, form, h("div", { class: "stack results-col" }, assist.outputEl, resultsHead, results, resultsEmpty)));
+  fill(el, h("div", { class: "view-head compose-head" }, h("h1", {}, "创作歌曲"), notebook.status, tools),
+    banner ? banner.el : null, draftPanel, aiPanel, form, historyPanel);
 
   const recent = () => store.get("recent", []);
   const setRecent = (ids) => store.set("recent", ids.slice(0, RECENT_MAX));
-  function clearResults() { live.forEach((c) => c.close()); live.clear(); setRecent([]); fill(results); resultsEmpty.hidden = false; resultsHead.querySelector("button").hidden = true; }
+  function clearResults() { live.forEach((c) => c.close()); live.clear(); setRecent([]); fill(results); syncEmpty(); }
   function dismiss(job) { setRecent(recent().filter((id) => id !== job.id)); const el = results.querySelector(`[data-id="${job.id}"]`); el && el.remove(); const c = live.get(job.id); if (c) { c.close(); live.delete(job.id); } syncEmpty(); }
-  function syncEmpty() { const n = results.children.length; resultsEmpty.hidden = n > 0; resultsHead.querySelector("button").hidden = n === 0; }
-  function useSeed(job) { f.seed.setSeed(job.seed); collect(); f.seed.input.focus(); toast(`Seed ${job.seed} copied into the form (random seed off)`, "info", { timeout: 2500 }); }
+  function syncEmpty() {
+    historyPanel.hidden = !results.children.length;
+    form.classList.toggle("generating", live.size > 0);
+  }
+  function useSeed(job) { advanced.open = true; f.seed.setSeed(job.seed); collect(); f.seed.input.focus(); toast(`Seed ${job.seed} copied into the form (random seed off)`, "info", { timeout: 2500 }); }
   const doneCard = (job) => resultCard(job, { onUseSeed: useSeed, onDismiss: dismiss });
-  /** Show a job in the results column (prepend unless `replace` gives an existing node). */
+  /** Prepend a job or replace its live progress card. */
   function show(job, replace = null) {
     const prev = live.get(job.id); if (prev) { prev.close(); live.delete(job.id); }
     let node;
@@ -150,6 +220,7 @@ export async function createView({ el, query, app }) {
   const tick = setInterval(() => live.forEach((c) => c.paint()), 1000);
 
   function collect() {
+    preview();
     const v = { title: f.title.value.trim(), style: f.style.value.trim(), lyrics: f.lyrics.value, cot, seed: f.seed.raw(), random_seed: f.seed.isRandom(),
       cfg_scale: f.cfg.value === "" ? "" : Number(f.cfg.value), abc: f.abc.value, count: Math.max(1, Number(f.count.value) || 1), random_seeds: f.random.checked, loras: loras.value(), brief: notebook.brief(), ...presets.value() };
     store.set("create", trackId ? { ...v, title: saved.title } : v);
@@ -183,9 +254,9 @@ export async function createView({ el, query, app }) {
       }
       setRecent([...jobs.map((j) => j.id).reverse(), ...recent().filter((id) => !jobs.some((j) => j.id === id))]);
       for (const job of jobs) show(job);
-      results.parentNode.scrollTop = 0;
+      historyPanel.scrollIntoView({ block: "start" });
     } catch (err) { toastError(err); }
     submit.disabled = false; // queue another take right away
   }
-  return { unmount() { notebook.close(); clearInterval(tick); app.listeners.delete(onStatus); app.listeners.delete(assist.onStatus); assist.dispose(); live.forEach((c) => c.close()); } };
+  return { unmount() { clearTimeout(quietTimer); notebook.close(); clearInterval(tick); app.listeners.delete(onStatus); app.listeners.delete(syncAssistant); app.listeners.delete(assist.onStatus); assist.dispose(); live.forEach((c) => c.close()); } };
 }

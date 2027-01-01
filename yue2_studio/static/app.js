@@ -1,3 +1,4 @@
+import { homeView } from "./views/home.js";
 // Router, header status, theme.
 import { api } from "./api.js";
 import { applyTheme, fill, h, installMenuAutoClose, store } from "./ui.js";
@@ -35,13 +36,14 @@ async function refreshStatus() {
 }
 
 const routes = {
+  home: homeView,
   create: createView, queue: queueView, library: libraryView, song: songView, cover: coverView, hum: humView, settings: settingsView,
   projects: projectsView, project: projectView, voices: voicesView, listen: listeningView,
 };
 let current = null, routeGen = 0;
 
 function parseHash() {
-  const raw = location.hash.replace(/^#\/?/, "") || "create";
+  const raw = location.hash.replace(/^#\/?/, "") || "home";
   const [path, qs] = raw.split("?");
   const [name, ...rest] = path.split("/");
   return { name: routes[name] ? name : "create", param: rest.join("/") || null, query: Object.fromEntries(new URLSearchParams(qs || "")) };
@@ -49,6 +51,7 @@ function parseHash() {
 
 async function route() {
   const { name, param, query } = parseHash();
+  document.body.dataset.page = name;
   const gen = ++routeGen;
   if (current && current.unmount) { try { current.unmount(); } catch (e) { console.error(e); } }
   current = null;
@@ -74,10 +77,26 @@ async function route() {
   window.scrollTo(0, 0);
 }
 
+// Keep motion optional, independent of the colour theme and playback.
+const motion = h("button", { type: "button", class: "motion-switch", "aria-label": "界面动效" },
+  ...[8, 15, 10, 17, 7].map(height => h("i", { style: `height:${height}px` })));
+function setMotion(enabled) {
+  document.documentElement.classList.toggle("motion-off", !enabled);
+  motion.setAttribute("aria-pressed", String(enabled));
+  motion.title = enabled ? "关闭界面动效" : "开启界面动效";
+}
+setMotion(store.get("motion", true));
+motion.onclick = () => {
+  const enabled = motion.getAttribute("aria-pressed") !== "true";
+  setMotion(enabled);
+  store.set("motion", enabled);
+};
+document.getElementById("engine-pill").after(motion);
+
 window.addEventListener("hashchange", route);
 installChineseUI();
 installMenuAutoClose();
-if (!location.hash) location.replace("#/create");
+if (!location.hash) location.replace("#/home");
 // Theme precedence: explicit local choice > server setting > system.
 api.settings().then((s) => { app.settings = s; if (store.get("theme", null) === null && s.theme) applyTheme(s.theme, { persist: false }); }).catch(() => {});
 app.refreshStatus = refreshStatus;

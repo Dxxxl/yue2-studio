@@ -113,7 +113,7 @@ const EXACT = new Map([
   ["mp3, wav, flac, m4a, ogg · up to 200 MB", "支持 mp3、wav、flac、m4a、ogg，最大 200 MB"],
   ["Minutes:seconds or seconds; leave blank for the start / end of the recording. Only this part is transcribed.", "可填写“分:秒”或秒数；开始或结束留空时使用录音对应的起点或终点。只有截取的片段会被转录。"],
   ["The transcription is the complete score; the new song follows it from start to end.", "把转录结果作为完整乐谱，新歌曲从头到尾沿用这段旋律。"],
-  ["Transcribe the melody, let YuE2 write the full arrangement. Recommended for covers.", "只识别主旋律，再由 YuE2 重新编写完整伴奏。适合做全新编曲的翻唱。"],
+  ["Transcribe the melody, let 音灵儿 write the full arrangement. Recommended for covers.", "只识别主旋律，再由音灵儿重新编写完整伴奏。适合做全新编曲的翻唱。"],
   ["Transcribe the melody and follow it with the vocal line only.", "识别主旋律，新歌曲只让人声声部跟随该旋律。"],
   ["Transcribe the whole arrangement and follow it closely (closest to the original).", "识别完整编曲并尽量沿用，生成结果最接近参考音频。"],
   ["The upload (or the clip) is transcribed first (SheetSage2 + MERT), then the song is generated from that score — or, with Continue, grows out of it.", "系统先用 SheetSage2 与 MERT 转录上传音频或截取片段，再依据乐谱生成歌曲；选择“继续创作”时，会以该片段为开头续写。"],
@@ -123,7 +123,7 @@ const EXACT = new Map([
   ["Drop a recording of your hum", "拖入你的哼唱录音"], ["10–30 s is plenty · mp3, wav, flac, m4a, ogg, webm", "建议 10–30 秒；支持 mp3、wav、flac、m4a、ogg、webm"],
   ["● Record", "● 开始录音"], ["Uses your microphone (allow access when asked); stops automatically after 2 minutes.", "使用麦克风录音（首次使用时需允许访问），最长 2 分钟后自动停止。"],
   ["Hum is the whole melody", "哼唱作为完整旋律"], ["Ignore the notes", "忽略哼唱音高"],
-  ["The hum's notes open the score; YuE2 writes the rest of the song around them (the hummed phrase tends to come back as the hook).", "把哼唱旋律放在乐谱开头，再由 YuE2 续写完整歌曲；哼唱片段通常会作为歌曲记忆点再次出现。"],
+  ["The hum's notes open the score; 音灵儿 writes the rest of the song around them (the hummed phrase tends to come back as the hook).", "把哼唱旋律放在乐谱开头，再由音灵儿续写完整歌曲；哼唱片段通常会作为歌曲记忆点再次出现。"],
   ["None — score continuation only", "无——只根据转录乐谱续写"],
   ["No hum adapter in models/loras — download hum_adapter_v1_combined.safetensors to shape phrasing from the hum.", "models/loras 中没有哼唱适配器。安装 hum_adapter_v1_combined.safetensors 后，才能让哼唱的音高和节奏更直接影响演唱。"],
   ["The hum is transcribed (SheetSage2), the score is continued by the planner, and — with an adapter — its pitch and timing shape the decoder.", "系统先用 SheetSage2 转录哼唱，再由规划模型续写乐谱；安装哼唱适配器后，哼唱的音高与节奏还会进一步影响最终演唱。"],
@@ -177,8 +177,12 @@ const PATTERNS = [
   [/^MLX watchdog limit;.*$/, "这是 MLX 的内存保护上限；修改后会在下次任务时重建生成管线。普通模式峰值约 10 GiB，低内存模式约 5.5 GiB。这台 Mac 有 64 GiB 内存，最多可分配 60 GiB，预留 4 GiB 给 macOS。"],
 ];
 
+export const displayBrand = value => value.replace(/yue2/gi, "音灵儿");
+
 function translated(value) {
   if (typeof value !== "string" || !value) return value;
+  // Historical test titles and engine messages can contain the former brand.
+  value = displayBrand(value);
   const leading = value.match(/^\s*/)[0];
   const trailing = value.match(/\s*$/)[0];
   const core = value.slice(leading.length, value.length - trailing.length || value.length);

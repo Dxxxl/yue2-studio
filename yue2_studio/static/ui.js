@@ -1,5 +1,6 @@
 // Small DOM/format helpers shared by all views.
 import { api, songUrl, streamAssist } from "./api.js";
+import { displayBrand } from "./zh.js";
 import { voiceEstimate } from "./voice-progress.js";
 
 export function h(tag, attrs = {}, ...children) {
@@ -95,7 +96,7 @@ export function estimate(ev, elapsed, kind, params = {}) {
   return { fraction, eta };
 }
 
-export const jobTitle = (job) => job.title || (job.params && (job.params.title || fmt.excerpt(job.params.style, 48))) || job.id.slice(0, 8);
+export const jobTitle = (job) => displayBrand(job.title || job.params?.title || fmt.excerpt(job.params?.style, 48) || job.id.slice(0, 8));
 
 /** abcjs score rendering, throttled to ≤2 Hz per element. */
 export function renderScore(el, abc, opts = {}, { immediate = false } = {}) {

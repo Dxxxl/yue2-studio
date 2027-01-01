@@ -114,11 +114,11 @@ export async function settingsView({ el, app }) {
       h("dt", {}, "Queued"), h("dd", {}, q.queued), h("dt", {}, "Version"), h("dd", {}, st.version));
     fill(modelsBox,
       h("dt", {}, "Weights"), h("dd", {}, h("span", { class: `tag ${st.models.present ? "ok" : "err"}` }, st.models.present ? "present" : "missing")),
-      h("dt", {}, "Converted"), h("dd", { class: "mono small" }, st.models.converted_dir), h("dt", {}, "VAE"), h("dd", { class: "mono small" }, st.models.vae_dir),
+      h("dt", {}, "Converted"), h("dd", { class: "mono small" }, st.models.converted_dir.split("/").slice(-2).join("/")), h("dt", {}, "VAE"), h("dd", { class: "mono small" }, st.models.vae_dir.split("/").slice(-2).join("/")),
       h("dt", {}, "ffmpeg"), h("dd", {}, st.ffmpeg ? "found" : "missing"),
       h("dt", {}, "Cover"), h("dd", {}, st.cover.available ? "available" : ["unavailable", st.cover.reasons.length ? h("ul", { style: "margin:2px 0 0 16px" }, st.cover.reasons.map((r) => h("li", { class: "small" }, r))) : null]),
       h("dt", {}, "Presets"), h("dd", {}, h("ul", { style: "margin:0;padding-left:16px" }, st.presets.map((p) => h("li", { class: "small" }, h("b", {}, p.name), ` — ${p.description}`)))),
-      h("dt", {}, "LoRA"), h("dd", {}, h("div", { class: "mono small" }, st.loras.dir),
+      h("dt", {}, "LoRA"), h("dd", {}, h("div", { class: "mono small" }, st.loras.dir.split("/").slice(-2).join("/")),
         st.loras.adapters.length ? h("ul", { style: "margin:4px 0 0 16px" }, st.loras.adapters.map((a) => h("li", { class: "small", title: a.valid ? "" : a.error },
           h("b", {}, a.name), a.valid ? ` — ${a.parts.map((p) => p.toUpperCase()).join("+")}${a.rank ? `, rank ${a.rank}` : ""}${a.replaced.length ? `, replaces ${a.replaced.join("/")}` : ""}${a.metadata && a.metadata.intended_cot ? `, cot ${a.metadata.intended_cot}` : ""}` : [" ", h("span", { class: "tag err" }, "unusable"), ` ${a.error}`])))
           : h("div", { class: "hint" }, "No adapters — drop .safetensors files (or PEFT folders) into this directory; rescanned every 5 s.")));

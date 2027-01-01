@@ -1,11 +1,11 @@
 import { api } from "../api.js";
 import { assistBox, fill, fmt, h, loraPicker, presetPicker, seedField, store, toast, toastError, trackBanner, uploadPicker } from "../ui.js";
 
-const TASKS = [["melody-full", "Melody → full", "Transcribe the melody, let YuE2 write the full arrangement. Recommended for covers."],
+const TASKS = [["melody-full", "Melody → full", "Transcribe the melody, let 音灵儿 write the full arrangement. Recommended for covers."],
   ["melody-vocal", "Melody → vocal", "Transcribe the melody and follow it with the vocal line only."],
   ["full", "Full transcription", "Transcribe the whole arrangement and follow it closely (closest to the original)."]];
 const MODES = [["cover", "Cover the whole melody", "The transcription is the complete score; the new song follows it from start to end."],
-  ["continue", "Continue from the clip", "The clip's melody opens the song and YuE2 writes the rest, like Hum to song. Write lyrics for the whole song: the first lines are sung over the clip's melody. 15–30 s clips work best."]];
+  ["continue", "Continue from the clip", "音灵儿会沿用片段开头的旋律，再续写后面的部分。请填写整首歌词，建议上传 15 至 30 秒的片段。"]];
 const ACCEPT = ".mp3,.wav,.flac,.m4a,.ogg";
 const CONTINUE_CLIP_S = 30; // default clip length when switching to Continue with no end set
 

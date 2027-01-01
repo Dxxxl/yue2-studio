@@ -150,6 +150,6 @@ export function creativeNotebook({ fields, initial = {}, detached = false, onCha
       h("div", { class: "stack" }, h("div", { class: "row" }, label, h("button", { type: "button", class: "sm", onclick: () => checkpoint(label.value).then(() => { label.value = ""; toast("版本已留档", "ok"); }).catch(toastError) }, "保存版本")),
         h("div", { class: "row" }, versions, h("button", { type: "button", class: "sm", onclick: () => refreshVersions().catch(toastError) }, "刷新历史"), h("button", { type: "button", class: "sm", onclick: restore }, "恢复选中版本")), review,
         h("p", { class: "hint" }, "编辑后约 1 秒保存；连续编辑每分钟保留旧稿，助手改写前与提交生成前也会留档。多页面同时修改会阻止覆盖。"))), sectionSummary);
-  return { el, ready, changed, flush, checkpoint, brief: () => Object.fromEntries(Object.entries(brief).map(([k, el]) => [k, el.value])),
+  return { el, status, ready, changed, flush, checkpoint, brief: () => Object.fromEntries(Object.entries(brief).map(([k, el]) => [k, el.value])),
     close() { closed = true; clearTimeout(timer); if (dirty && !conflict) flush().catch(() => {}); } };
 }

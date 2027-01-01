@@ -1,9 +1,9 @@
 import { api } from "../api.js";
 import { assistBox, fill, fmt, h, loraPicker, presetPicker, seedField, store, toast, toastError, trackBanner, uploadPicker } from "../ui.js";
 
-const MELODY = [["continue", "Continue my melody", "The hum's notes open the score; YuE2 writes the rest of the song around them (the hummed phrase tends to come back as the hook)."],
+const MELODY = [["continue", "Continue my melody", "The hum's notes open the score; 音灵儿 writes the rest of the song around them (the hummed phrase tends to come back as the hook)."],
   ["hum_only", "Hum is the whole melody", "The transcribed hum is the complete vocal line, like a cover; the song is as long as the hum."],
-  ["ignore", "Ignore the notes", "YuE2 plans its own melody; only the prosody adapter shapes phrasing from the hum (needs an adapter)."]];
+  ["ignore", "Ignore the notes", "音灵儿会重新创作旋律，只通过适配器保留哼唱的节奏和断句。需要加载适配器。"]];
 const ACCEPT = ".mp3,.wav,.flac,.m4a,.ogg,.webm,.mp4";
 const MIME_EXT = [["audio/mp4", "m4a"], ["audio/webm;codecs=opus", "webm"], ["audio/webm", "webm"], ["audio/ogg;codecs=opus", "ogg"], ["audio/ogg", "ogg"]];
 const MAX_RECORD_S = 120;
